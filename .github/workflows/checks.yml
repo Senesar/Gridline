@@ -1,0 +1,20 @@
+name: Gridline checks
+on: [push, pull_request]
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 build.py --offline
+      - run: python3 tests/assets.py
+      - run: node tests/cache.mjs
+      - run: node tests/live.mjs
+      - run: node tests/stress.mjs
+      - run: node tests/accounts.mjs
+      - run: node tests/sight.mjs
+      - run: node tests/netlify.mjs
+      - run: node tests/smoke15.js
+      - run: node tests/check15.cjs

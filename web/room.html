@@ -1,0 +1,42 @@
+<dialog id="rooms" aria-labelledby="roomsTitle">
+<form method="dialog" class="row"><h2 id="roomsTitle">Shared session</h2><span class="grow"></span><button>Dismiss</button></form>
+<div id="resumeBox" hidden><p id="resumeLabel"></p><button id="resumeRoom">Rejoin and recover edits</button> <button id="forgetRoom">Forget</button></div>
+<label><input type="checkbox" checked id="keepRoom" style="width:auto"> Allow recovery in this tab</label>
+<small id="recoverNote">Stores a login token, room codes and pending edits in this tab until you leave. Disable on shared computers.</small>
+<div id="roomEntry">
+<label>Username<input id="playerName" maxlength="24" autocomplete="off" placeholder="Callsign"></label>
+<label>Room password<input id="playerPass" maxlength="128" type="password" autocomplete="off"></label>
+<small>Use a unique password of 12–128 characters. Names start with a letter or number and allow spaces, periods, underscores and hyphens. First sign-in reserves the name for this room. Use the same invitation type to return. Signing in again ends the previous login.</small>
+<p>Create a 12-hour room from this map, including friendly positions, guns, names and wind. The host controls editor access.</p>
+<label>Server passphrase for creation only<input id="roomPassword" type="password" autocomplete="off"></label>
+<button id="createRoom">Create room</button>
+<hr><label>Invitation or recovery code<input id="roomCode" autocomplete="off" maxlength="48" spellcheck="false"></label>
+<button id="joinRoom">Join room</button>
+</div>
+<div id="roomActive" hidden>
+<p id="roomInfo"></p>
+<div id="adminBox" hidden><label>Editor permissions<select id="roomPolicy"><option value="open">All markers and wind</option><option value="own">Own markers only</option><option value="paused">View only</option></select></label><button id="setPolicy">Apply permissions</button></div>
+<div id="moderation" hidden>
+<label>Manage player<select id="member"></select></label>
+<label>Action<select id="modChoice"></select></label>
+<button id="modApply">Review action</button> <button id="lockRoom">Lock registration</button></div>
+<p id="policyNote"></p><strong>Recently active</strong>
+<div id="roster" style="white-space:pre-line;max-height:10em;overflow:auto;line-height:1.7"></div>
+<p id="ownerNote"></p>
+<div id="codes" hidden><label>Editor code<input id="editCode" readonly></label><label>Viewer code<input id="viewCode" readonly></label><label>Host recovery code · keep private<input id="hostCode" readonly></label></div>
+<p>Pan, zoom and selection are personal. Export from Share map before leaving to keep a snapshot. Leaving restores your original scene.</p>
+<button id="leaveRoom">Leave</button> <button id="endRoom">Close for everyone</button>
+</div>
+<p role="status" id="roomMessage"></p>
+</dialog>
+<dialog id="cacheDialog" aria-labelledby="cacheTitle">
+<form method="dialog" class="row"><h2 id="cacheTitle">Offline maps</h2><span class="grow"></span><button>Close</button></form>
+<p>Save an overview and available terrain on this browser. Full detail requires the hosted map packs. Browser storage can be cleared automatically.</p>
+<label>Map <select id="cacheMap"></select></label>
+<label><input type="checkbox" id="cacheDetail"> Include full detail</label>
+<p id="cacheCounts"></p><progress id="cacheProgress" max="1" value="0" aria-label="Files saved"></progress>
+<p id="cacheSpace"></p><p id="cacheInfo" role="status"></p>
+<button id="cacheSave">Save map</button> <button id="cacheStop" disabled>Stop</button>
+<hr><div class="row"><button id="dropDetail" disabled>Remove detail</button><button id="dropMap" disabled>Remove selected map</button></div>
+<small>Only downloaded map files are removed. Workspaces stay saved. Viewing a map online may cache it again.</small>
+</dialog>

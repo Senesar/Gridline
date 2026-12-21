@@ -1,0 +1,9 @@
+# Gridline 0.23 defensive review
+
+Reviewed the room API, session persistence, shared-scene parsing, marker labels and role changes. Automated tests use local fixtures and simulated storage. No production penetration test or independent audit was performed.
+
+- New rooms bind each password claim to an invitation type. Each login rotates an opaque session token. The server stores token digests and separate random salts with scrypt-derived password hashes. Repeated failed sign-ins on an existing account introduce a delay. A runtime limits concurrent derivations. This is not distributed rate limiting.
+- The server checks account status and permissions on each request and validates scene shape, catalog references, marker IDs, text lengths, coordinates and counts before storage. Uploaded scenes cannot supply the server's account records, grants or ownership metadata. Roster content uses text nodes and map labels escape user text. The hosted page restricts scripts to the same origin.
+- Keep the service behind HTTPS. Apply request and creation limits at the hosting edge, disable body logging and restrict access to storage. Treat recovery codes and browser session storage as sensitive. Do not use credentials from other services. Client-side snapshots are not authenticated. Review imports before applying them.
+- An authorized editor can intentionally alter permitted data. Anyone with an invitation can claim an available name until registration is locked. A block applies to a username, not a person or device. A hostile participant could exhaust available names or cause login delays. Host and moderator actions do not revoke already downloaded copies.
+- Test commands include node tests/accounts.mjs, node tests/live.mjs, node tests/stress.mjs and node tests/netlify.mjs. Recheck real provider limits, browser behavior and permissions before public hosting.

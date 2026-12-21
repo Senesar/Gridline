@@ -1,0 +1,7 @@
+*
+!public/
+!public/**
+!server/
+!server/**
+!src/
+!src/catalog.json

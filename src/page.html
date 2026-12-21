@@ -1,0 +1,274 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file: 'self'; img-src data: blob: file: 'self'; worker-src 'self' blob:; connect-src 'none'">
+<title>Gridline • Reforger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#e8eeea;font:14px system-ui;--mint:#9be9ce;--gold:#ffbb78;--line:#354143;color-scheme:dark}header,footer,.row,.bar{display:flex;align-items:center;gap:10px}header{padding:16px 3%;border-bottom:1px solid var(--line)}strong{font-size:18px;letter-spacing:2px}small,.cap,summary,footer{font:11px monospace;letter-spacing:1px;text-transform:uppercase;color:#acbbba}span.grow{flex:1}button,select,input,.btn{font:inherit;background:#202c2f;border:1px solid #455457;color:inherit;border-radius:6px;padding:10px;min-width:0}input[hidden]{display:none}input,select{width:100%;margin-top:6px}input{font:15px monospace}input[readonly]{color:var(--mint)}button,.btn,summary{cursor:pointer}button:hover,.btn:hover,button.active{border-color:var(--mint);color:var(--mint)}main{margin:18px auto;width:min(95%,1500px);display:grid;grid-template-columns:330px 1fr;gap:16px}aside,article,.results,dialog{border:1px solid var(--line);border-radius:12px;background:#172124;overflow:hidden}aside{padding:17px}label{display:block;color:#bdcac9;font-size:13px;flex:1}select{color:white}aside>.row,aside>label{margin-top:13px}hr{border:0;border-top:1px solid var(--line);margin:18px 0}.mint,.active{color:var(--mint)}.gold{color:var(--gold)}.bar{flex-wrap:wrap;padding:10px 14px}.bar select{width:auto;max-width:180px;margin:0}.map{height:clamp(370px,54vh,800px);position:relative;background:#101c20}canvas{width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}.results{padding:16px;margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:16px}b{display:block;font:600 21px monospace;margin:7px 0 4px}p{color:#b6c6c6;line-height:1.55;font-size:13px}footer{grid-column:1/-1;line-height:1.5}summary{padding:6px 0}dialog{max-width:min(500px,94vw);color:white;overflow:auto;padding:22px}dialog::backdrop{background:#000a}#notice{color:var(--gold);font-size:13px}.btn{display:inline-block;margin:6px 0}.bar button{padding:8px 11px}#cursor{font:12px monospace;margin-left:auto}section{min-width:0}#logo{border:1px solid var(--mint);border-radius:50%;font:22px monospace;color:var(--mint);padding:0 5px}
+@media(max-width:850px){main{grid-template-columns:1fr}header small{display:none}.map{height:385px}.bar{gap:6px}aside{padding:12px}.results{grid-template-columns:1fr 1fr}}
+#board{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;text-align:right;font:13px monospace;white-space:nowrap}th,td{padding:9px;border-bottom:1px solid var(--line)}th{color:#aabbb9;font-weight:400}td:first-child,th:first-child{text-align:left}tr.selected{color:#ffca92;background:#253132}tbody tr:hover{background:#354143;cursor:pointer}td button{padding:4px 9px}#which{margin:0}#board small{display:block;margin:5px}#notice{line-height:1.5}#terrain{margin:9px 0}.map{height:clamp(390px,57vh,800px)}input[type=checkbox]{width:auto;accent-color:#9be9ce}#limits,#quality{display:block;font:12px/1.6 monospace;margin:9px 0}#gun{margin:0}.warn{color:#ffb1a2;font-weight:bold}.ok{color:#9be9ce}.dim{color:#c3cfd0}#board td{vertical-align:top;line-height:1.6}#board td span{display:block;font-size:12px}.cap{margin-top:6px}#quality{padding-left:5px}#limits{padding:8px;background:#10191d;border-radius:6px}.low{color:#86d7ff}.high{color:#ffc071}#out:empty{display:none}#quality{color:#bbd4d9}main{grid-template-columns:350px minmax(0,1fr)}@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}}.map{height:clamp(420px,60vh,860px)}
+/* Size the action columns independently of the selected profile's name. */
+aside,.row,.row>*,.bar>*{min-width:0}
+aside{padding:15px}aside>.row,aside>label{margin-top:10px}
+.row{gap:8px}.row>label{flex:1 1 0;overflow-wrap:anywhere}
+.row.controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.controls select{margin:0;width:100%;text-overflow:ellipsis}
+button,select,input,.btn{max-width:100%;padding:9px 8px}
+.controls button{white-space:nowrap;font-size:13px}
+#del,#delGun{color:#ffc4ac}
+aside>.row.actions{display:grid;grid-template-columns:1.4fr 1fr 1fr}
+.actions button{font-size:13px;padding:8px 4px}
+#terrain,#files,#notice,.btn{overflow-wrap:anywhere}
+#terrain{font-size:12px}.bar{gap:7px}#cursor{white-space:nowrap}
+hr{margin:13px 0}#fields p{margin:12px 0 4px}
+#limits{font-size:11px}.map{position:relative}
+#mapStatus{position:absolute;pointer-events:none;bottom:9px;left:10px;max-width:calc(100% - 20px);padding:6px 9px;border:1px solid #56716f;border-radius:5px;background:#0d191ef0;font:12px/1.6 monospace;color:#e5efee}
+#mapStatus:empty{display:none}#mapStatus span{display:inline-block;margin-right:10px}
+#board td span{max-width:195px;white-space:normal}
+#board table{font-size:12px}#board td,#board th{padding:8px 6px}
+@media(max-width:980px){main{grid-template-columns:310px minmax(0,1fr)}}
+@media(max-width:850px){main{grid-template-columns:1fr}.map{height:52vh;min-height:320px}}
+@media(max-width:390px){.row.controls{grid-template-columns:1fr 1fr}.controls select{grid-column:1/-1}.row{gap:4px}aside{padding:10px}.bar{padding:9px}.bar select{max-width:145px}}
+.row.toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px}.toggles label{cursor:pointer}
+#switchTitle{margin-top:16px}#cards{position:absolute;right:8px;top:8px;max-height:72%;max-width:54%;overflow:auto;pointer-events:auto;overscroll-behavior:contain;font:12px/1.45 monospace;text-shadow:0 1px 2px black}
+#cards:not(:empty){background:#10191beb;border-radius:7px;padding:7px}
+.gunCard{padding:5px 8px;border-left:2px solid #586566;margin-top:3px}.chosen{border-color:#9be9ce;background:#223033}
+.muted,#state,.key{color:#b5c6c5;font-size:11px}.key{margin:10px 0 0}.gunCard em{color:#ffae90;font-style:normal}
+#mapStatus{pointer-events:none}.map{height:clamp(450px,66vh,900px)}
+@media(max-width:680px){#cards{font-size:10px;max-width:60%;max-height:45%}.map{height:520px}.gunCard{padding:3px}#cards:not(:empty){padding:4px}}
+#gridTip{position:absolute;z-index:8;pointer-events:none;background:#08181eee;color:#e1fff6;font:12px monospace;padding:6px 8px;border:1px solid #77b7aa;border-radius:4px;white-space:pre}
+#pointName,#pointKind{min-width:0;flex:1;width:45%}#board td button{white-space:normal;overflow-wrap:anywhere;max-width:155px}
+header{padding:5px 14px}header button,.bar button,.bar select{padding:7px 10px;margin:0}
+main{width:calc(100% - 20px);max-width:none;margin:10px auto;gap:10px}
+.bar{padding:7px 9px;gap:6px}.bar select{width:auto;max-width:210px}
+#coverage{font:11px monospace;color:#b7d3cc}aside{padding:12px}
+article{display:flex;flex-direction:column;height:calc(100dvh - 76px);min-height:470px}
+article .map{flex:1;min-height:0;height:auto;overflow:hidden}
+@media(min-width:851px){main{grid-template-columns:clamp(300px,23vw,345px) minmax(0,1fr)}
+aside{max-height:calc(100dvh - 76px);overflow:auto;position:sticky;top:8px}}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section{grid-row:1}article{height:82dvh}.bar button{font-size:12px;padding:6px}}
+article.expanded{position:fixed;inset:0;height:100dvh;min-height:0;z-index:100;background:#101719}
+body:has(article.expanded){overflow:hidden}
+#mapPanel .bar{background:#142126;border-bottom:1px solid #304449;gap:6px;padding:6px 9px}
+.bar button{font-size:13px;min-height:32px;font-weight:600;border-radius:6px}
+.tools label{display:flex;align-items:center;gap:8px;color:#b0c8c8;font-size:12px;flex:1 1 148px}
+.tools select{width:100%;max-width:none;flex:1;font-size:13px;font-weight:600}
+#add,#addGun{background:#204a40;border-color:#468577;color:#baffeb}
+#addEnemy{background:#512d2b;border-color:#99544e;color:#ffd3c9}
+#addFriend{background:#193f60;border-color:#467dae;color:#c4e6ff}
+#del,#delGun,#clear{background:transparent;border-color:#865455;color:#ffb7ab}
+#minus,#plus{width:32px;font:bold 18px monospace;padding:2px}
+#expand,#focus,#focusT{color:#bce7f4}
+.bar button.active,.bar button.active:hover{background:#abebda;color:#12272a;border-color:#abebda}
+button:hover{filter:brightness(1.2)}button:focus-visible,select:focus-visible{outline:2px solid #baf0df;outline-offset:2px}
+#cards:not(:empty),#mapStatus,#gridTip{background:#143038b8;backdrop-filter:blur(2px);text-shadow:0 1px 3px #09151e}
+#noGrid:not([hidden]){display:grid;place-items:center;position:absolute;inset:0;width:100%;height:100%;border:none;background:#0d1e29a6;z-index:15;border-radius:0;white-space:normal}
+#noGrid[hidden]{display:none}
+#noGrid span{display:grid;gap:12px;background:#162b32e3;border:1px solid #c59a5a;padding:24px;max-width:385px;border-radius:10px;color:#e2ebe9;font:14px/1.45 system-ui}
+#noGrid strong{font-size:19px;color:#ffcf87}#noGrid b{color:#b8eddd}
+@media(max-width:720px){#mapPanel .bar{gap:4px;padding:5px}.bar button{font-size:11px;padding:5px}.tools label{flex-basis:44%}article{min-height:590px}}
+#mapMenu{position:absolute;z-index:24;width:min(232px,95%);padding:8px;overflow:auto;overscroll-behavior:contain;border:1px solid #628780;border-radius:9px;background:#10232afa;box-shadow:0 8px 25px #0006;outline:none}
+#mapMenu strong,#menuGrid{display:block;padding:4px 7px;overflow-wrap:anywhere}
+#menuGrid{color:#a3e4cf;font:13px monospace;border-bottom:1px solid #43575a;margin-bottom:4px}
+#mapMenu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 9px;font-size:13px}
+#mapMenu button:hover,#mapMenu button:focus-visible{background:#285054}
+#mapMenu [hidden],#mapMenu[hidden],#markerOps[hidden]~#menuDelete{display:none}
+#menuDelete{color:#ffab96}#mapMenu [data-op=friendly]{color:#9ecfff}
+#radioStatus{color:#aff3d3;overflow-wrap:anywhere}button:disabled{opacity:.48;cursor:default}
+article .map{container-type:inline-size}
+#cards{font:13px/1.45 system-ui;width:min(344px,52%);max-width:none;container-type:inline-size;scrollbar-width:thin}
+#cards:not(:empty){padding:0;background:#102831ed;border:1px solid #476568}
+#cards button{font:inherit;letter-spacing:normal;white-space:normal;text-transform:none;overflow-wrap:anywhere}
+.pointTabs{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:#10252c;position:sticky;top:0;z-index:1;max-height:105px;overflow:auto}
+.pointTabs button{padding:5px 8px;background:#203940;border-color:#526b72;color:#ffdbab;text-align:left}
+.pointTabs .ally{color:#9ad4ff}
+.pointTabs button[aria-pressed=true],#actionSave{background:#a9ead8;color:#102629;border-color:#a9ead8}
+.unitCard{border-top:1px solid #405960}
+.unitCard button{width:100%;display:block;text-align:left;border:0;border-left:3px solid transparent;border-radius:0;background:transparent;padding:9px 10px}
+.unitCard button[aria-pressed=true]{border-color:#96e5ce;background:#26444890}
+.unitCard button:hover{background:#284951}
+.unitName,.unitMeta,.arcPick,.arcStatus{display:block}
+.unitName{color:#f4fafa;font-weight:650;font-size:14px}
+.unitMeta,.arcStatus{font-size:12px;color:#c2d6db}
+.arcPick{color:#afe8d5;font-size:12px;margin-top:4px}
+.readout{display:grid;grid-template-columns:4.4ch 1fr 1fr 7.5ch;gap:4px;text-align:right;font:600 13px/1.35 Consolas,monospace;font-variant-numeric:tabular-nums;padding-top:6px}
+.readout>span:first-child{text-align:left}
+.readout small{display:block;font:12px/1.35 Consolas,monospace;color:#d0dedf;letter-spacing:0}
+.readout.labels{color:#a6bec5;padding-bottom:4px;border-bottom:1px solid #456168;margin-top:3px}
+.arcStatus{color:#ffe1a4;text-align:right}
+.arcDetails{padding:0 11px 8px;font-size:12px}.arcDetails span{display:block}.arcDetails>div{margin-top:6px}
+.blankCard{padding:10px}
+@container (max-width: 270px){
+ .readout.labels{display:none}
+ .readout{grid-template-columns:1fr 1fr;border-top:1px solid #46616a;margin-top:5px}
+ .readout>span:first-child{grid-column:1;grid-row:1}
+ .readout>span:last-child{grid-column:2;grid-row:1}
+ .readout>span:nth-child(2){text-align:left}
+ .readout>span:nth-child(2)::before{content:"Az";display:block}
+ .readout>span:nth-child(3)::before{content:"Elev";display:block}
+ .readout small{font-size:11px}
+}
+#guide,#actionPanel{max-height:85dvh;width:min(580px,94vw);max-width:94vw;line-height:1.55;background:#15282f;color:#e2efef}
+#guide h2,#actionTitle{margin:0;flex:1;font-size:19px}
+#guide form{position:sticky;top:-22px;background:#15282f;padding:10px 0;border-bottom:1px solid #456067}
+#guide strong{font:inherit;font-weight:650;letter-spacing:normal;color:#c2f2e7}
+#guide details{border-top:1px solid #395158;padding:12px 0}
+#guide summary{font:600 15px system-ui;letter-spacing:0;text-transform:none;color:#ace6d7}
+#guide li{margin:7px 0}#guide ul,#guide ol{padding-left:22px}#guide kbd{background:#314a53;padding:2px 5px}
+#actionPanel .row{margin-top:16px;justify-content:flex-end}
+#mergeBox{padding:10px;background:#0d1d24;border-radius:8px}
+#mergeBox label{display:block;padding:4px 0}
+#mergeBox [hidden],#mergeBox[hidden],#actionText[hidden]{display:none}
+#mergeRadius{width:72px;margin:0;padding:5px}
+#matchList{max-height:80px;overflow:auto;font:12px/1.6 monospace;color:#bdeade}
+#shareMap,#shareDialog button[aria-pressed=true],#sendBlock,#applyShare{background:#23544c;color:#dbfff3;border-color:#579b8d}
+#shareDialog{width:min(540px,94vw);max-height:92dvh;padding:20px;background:#13252b;border:1px solid #467074;color:#ecf6f4;border-radius:12px}
+#shareDialog::backdrop{background:#020c12ac}#shareDialog h2{font-size:19px;margin:0;flex:1}
+#shareDialog .row{margin-bottom:12px;flex-wrap:wrap}#shareBlock{width:100%;color:#c9eee6;background:#09181d;font:13px/1.5 monospace;border:1px solid #48716d;padding:10px;border-radius:6px;resize:vertical;overflow-wrap:anywhere}
+#shareSummary{color:#f4dbad;line-height:1.5}#shareDialog button[hidden]{display:none}
+#rooms h2{margin:0;font-size:18px}#rooms label{display:block;margin:10px 0}#rooms input{font:14px monospace}#rooms p{line-height:1.5}#rooms button{margin:6px 0}#roomMessage{color:#9be9ce}#roomOpen{border-color:#88bba8;color:#b9f3df}
+@media(pointer:coarse){button,select,#mapMenu button{min-height:42px}canvas{-webkit-touch-callout:none;user-select:none}}
+
+header{flex-wrap:wrap;gap:6px;padding:8px 12px}
+#workspaces{width:min(460px,94vw);background:#13252b;color:#effaf7;border:1px solid #467074;border-radius:12px;padding:20px;max-height:92dvh;overflow:auto}
+#workspaces::backdrop{background:#020c12ac}
+#workspaces h2{font-size:18px;margin:0}
+#workspaces .row{flex-wrap:wrap;margin-bottom:12px}
+#workspaces input,#workspaces select{display:block;width:100%;margin:6px 0 12px}
+#slotStatus{color:var(--mint);overflow-wrap:anywhere}
+#slotDelete{color:#ffb49f;margin-left:auto}
+#layout.folded{grid-template-columns:minmax(0,1fr)}
+#sidebar[hidden],#shade[hidden],#shade,#closeControls{display:none}
+@media(max-width:850px){
+ #sidebar{position:fixed;inset:0 auto 0 0;width:min(380px,92vw);z-index:202;overflow:auto;overscroll-behavior:contain;background:#142125;padding-bottom:40px}
+ #shade:not([hidden]){display:block;position:fixed;inset:0;width:100%;height:100%;background:#020b12a8;z-index:201;border:0}
+ #closeControls{display:block;position:sticky;top:0;z-index:2;margin:0 0 12px auto;background:#24584f}
+ #layout article:not(.expanded){height:calc(100dvh - 86px);min-height:480px}
+ header{padding:6px;gap:4px}header button{font-size:12px;padding:6px}
+ #layout{width:calc(100% - 8px);margin:4px auto}
+ #mapPanel .bar{flex-wrap:wrap}#mapPanel .tools select{max-width:100%}
+}
+@media(max-width:620px){
+ header strong,header #logo,header .grow{display:none}
+ header{justify-content:center}
+ #layout article:not(.expanded){height:calc(100dvh - 110px);min-height:550px}
+}
+#cacheDialog{width:min(510px,94vw);max-height:92dvh;overflow:auto;padding:20px;background:#13252b;color:#edf7f5;border:1px solid #467074;border-radius:12px}
+#cacheDialog .row{flex-wrap:wrap}#cacheDialog h2{margin:0;font-size:19px}
+#cacheDialog label{display:block;margin:12px 0}#cacheDialog select,#cacheDialog progress{width:100%;accent-color:#9be9ce}
+#cacheCounts,#cacheInfo{color:#9be9ce;overflow-wrap:anywhere}#cacheSpace,#cacheDialog small{color:#bbd3d5;line-height:1.5}
+#cacheDialog hr{margin:18px 0;border:0;border-top:1px solid #467074}#cacheDialog small{display:block;margin-top:12px}
+#dropMap{color:#ffc0aa}
+#sightDialog,#rooms{width:min(600px,95vw);max-height:92dvh;overflow:auto;background:#112328;color:#edfafa;border:1px solid #4d7574;border-radius:12px;padding:18px}
+#sightDialog .row,#rooms .row{flex-wrap:wrap;margin:8px 0}
+#sightDialog label{flex:1;min-width:110px}#sightDialog input,#rooms select{width:100%}
+#sightPlot{width:100%;background:#09161d;border-radius:6px;cursor:crosshair}
+#sightNote{color:#a9f3de;font-weight:600}#sightDialog small{display:block;line-height:1.5;color:#bed4d4}
+</style>
+<header><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>● Offline</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=help>Guide</button></header>
+<main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
+<div class="row controls"><select id=gun aria-label="Selected gun"></select><button id=addGun>+ Gun</button><button id=delGun>Delete</button></div>
+<label>Gun name<input id=gunNameField maxlength=28 placeholder="Selected gun name"></label><label>Weapon<select id=w></select></label><label>Ammunition<select id=a></select></label>
+<div class=row><label>Charge / ring<select id=r></select></label><label>Angle units<select id=unit><option>Degrees</option><option>Profile mils</option></select></label></div>
+<div class=row><label>Shared wind · m/s<input id=wind type=number step=0.01 min=0 value=0></label><label><span id=windLabel>Wind from · degrees</span><input id=direction type=number min=0 max=360 step=0.01 value=0></label></div>
+<div id=switchTitle class=cap></div><div class="row toggles"><label><input type=checkbox checked id=circles> Range rings</label><label><input type=checkbox checked id=burst> Airburst · 20 m</label><label><input type=checkbox checked id=spread> Dispersion</label><label><input type=checkbox checked id=windOn> Wind effect</label><label><input type=checkbox checked id=card> Map card</label></div>
+<div id=limits></div>
+<hr><div id=ex class=gold></div><div class=cap>02 &nbsp; Targets &amp; coordinates · m</div>
+<div class=row><input id=pointName aria-label="Point name" maxlength=28 placeholder="Point name"><select id=pointKind aria-label="Marker type"><option>Target</option><option>Military base</option><option>Logi point</option><option>Enemy artillery</option><option>Friendly position</option></select></div><div id=fields></div>
+<label><input style="width:auto" type=checkbox id=manual> Manual endpoint heights</label><p id=terrain></p><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
+<p id=state></p><hr><details><summary>Optional overrides</summary><p>JPEG backgrounds load automatically. Original elevation PNGs can be installed using Terrain/Get-Terrain.cmd once while online. Use a single full-map image only to replace the background. PNG elevation files are separate. <span id=expected></span></p>
+<label class=btn>Replace background<input hidden id=picture type=file accept="image/png,image/jpeg,image/webp"></label>
+<label class=btn>Elevation PNG<input hidden id=heightfile type=file accept="image/png"></label>
+<label class=btn>Bulk elevation PNGs<input hidden type=file multiple accept="image/png" id=bulk></label><p id=loaded></p><p id=files></p><button id=remove>Remove files</button> <button id=save disabled>Save HTML</button></details>
+</aside>
+<section><article id=mapPanel><div class="bar tools"><label>Map<select aria-label=Map id=map></select></label><label>Point<select aria-label="Selected target" id=which></select></label><button id=add>+ Target</button><button id=addEnemy>+ Enemy artillery</button><button id=addFriend>+ Friendly</button><button id=del>Delete point</button><button id=shareMap>Share map</button></div><div class=bar><button id=minus aria-label="Zoom out">−</button><button id=plus aria-label="Zoom in">+</button><button id=sightOpen>Line of sight</button><button id=fit>Fit map</button><span class=grow></span><button id=focus>Find gun</button><button id=focusT>Find point</button><button id=expand>Expand map</button><button id=showCards>Hide cards</button></div>
+<div class=map><canvas id=c title="Right-click or long-press a point or empty map for options"></canvas>
+<div hidden id=mapMenu tabindex="-1" role=group aria-label="Map options">
+<strong id=menuHeading></strong><small id=menuGrid></small>
+<div id=markerOps><button data-op="select">Select</button><button data-op="move">Move to next click</button><button data-op="duplicate">Duplicate…</button><button data-op="name">Rename…</button><button data-op="team">Team / callsign…</button></div>
+<div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong>Heightmap unavailable</strong>Enter heights manually. Terrain shading and airburst checks are unavailable.<b>Click to dismiss</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
+<div class=bar><button id=pan>Pan</button><button id=origin>Move G1</button><button id=target>Move T1</button><button id=next>Place multiple</button><label><input type=checkbox checked id=bands style="width:auto"> Blocked terrain</label><button id=copyPoint>Copy point</button><button id=undoMarker disabled>Undo delete</button><small id=radioStatus role=status></small><small id=coverage></small></div></article>
+<div class=key>Blue · low &nbsp; / &nbsp; Amber · high &nbsp; / &nbsp; <span style="color:#ddb0ff">Purple · low blocked, high clear</span> / <span style="color:#8deaf0">Teal · low unavailable, high clear</span> / Orange · low early burst, high clear / Red · blocked / Gold · airburst only / Outline · spread &nbsp; / &nbsp; Dot · corrected direction</div><small id=quality></small><p id=notice></p>
+</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 23</footer></main>
+<dialog id=workspaces aria-labelledby=slotTitle>
+<form method=dialog class=row><h2 id=slotTitle>Local workspaces</h2><span class=grow></span><button>Close</button></form>
+<p>Save this map, markers, settings and view in this browser. Use Share map to transfer a copy or keep a backup.</p>
+<label>Workspace name<input id=slotName maxlength=48 placeholder="Example · Sunday session" autocomplete=off></label>
+<button id=slotSave>Save snapshot</button><hr>
+<label>Saved workspaces<select id=slotList></select></label>
+<div class=row><button id=slotLoad>Open</button><button id=slotRename>Rename</button><button id=slotDelete>Delete</button></div>
+<p id=slotStatus role=status></p></dialog>
+<dialog id=shareDialog aria-labelledby=shareTitle>
+<form method=dialog class=row><h2 id=shareTitle>Share map</h2><button>Close</button></form>
+<div class=row><button id=shareOut>Full map</button><button id=shareTargets>Target data only</button><button id=shareIn>Import</button></div>
+<textarea id=shareBlock rows=7 maxlength=200000 aria-label="Map state text" placeholder="Paste GL1 block here" spellcheck=false></textarea>
+<div id=mergeBox hidden>
+<label id=replaceRow><input type=checkbox id=replaceAll> Replace entire map</label>
+<div id=mergeOptions>
+<label><input type=checkbox id=addNew checked> Add unmatched items</label>
+<label><input type=checkbox id=mergeNear checked> Match nearby items of the same type</label>
+<label>Within <input type=number id=mergeRadius min=0 max=100 value=10 step=1> map metres</label>
+<label><input type=checkbox id=overrideNear> Overwrite matched items with incoming data</label>
+</div><div id=matchList></div></div>
+<p id=shareSummary role=status></p>
+<div class=row><button id=sendBlock>Copy map block</button><button id=applyShare hidden disabled>Import and replace map</button><button id=undoShare hidden>Undo last import</button></div>
+<small>Offline snapshot · Requires Gridline 0.15 or a compatible build. Imagery and terrain stay local. No live updates.</small>
+</dialog>
+<dialog id=actionPanel aria-labelledby=actionTitle>
+<form id=actionForm><h2 id=actionTitle></h2><p id=actionBody></p><input hidden id=actionText autocomplete=off>
+<div class=row><button type=button id=actionCancel>Cancel</button><button id=actionSave type=submit>Save</button></div></form></dialog>
+<dialog id=sightDialog aria-labelledby=sightTitle>
+<form method=dialog class=row><strong id=sightTitle>Direct view · TOW / ATGM</strong><span class=grow></span><button>Return to map</button></form>
+<p id=sightNames></p><div class=row><label>Optic height (m)<input id=eye type=number min=0.01 max=100 step=0.01 value=1.5></label><label>Point height (m)<input id=objectHeight type=number min=0.01 max=100 step=0.01 value=1.5></label></div>
+<p id=sightNote role=status></p><canvas width=960 height=240 id=sightPlot aria-label="Profile from selected gun to point"></canvas>
+<small>Straight sightline above ground. Brown shows terrain, green shows marked tree cover and red marks obstruction. Unmarked trees and buildings are unknown. This view uses no projectile drop.</small>
+<h3>Mark tree cover</h3><small>Click the profile or enter distance from the gun. Each area is a solid circle saved locally on this map. Areas are excluded from shared rooms and exports.</small>
+<div class=row><label>Distance (m)<input type=number id=treeAt min=0></label><label>Radius (m)<input type=number id=treeRadius value=10></label><label>Height (m)<input type=number id=treeHeight value=12></label></div>
+<div class=row><button id=treeAdd>Add area</button><button id=treeUndo>Undo last area</button><span class=grow></span><button id=sightOff>Hide sightline</button></div><small id=treeStatus role=status></small>
+</dialog>
+<dialog id=guide aria-labelledby=guideTitle>
+<form method=dialog class=row><h2 id=guideTitle>Gridline guide</h2><button>Close</button></form>
+<h3>Start a map</h3>
+<ol><li>Choose a map and gun. Type a callsign in <strong>Gun name</strong>.</li>
+<li>Use <strong>Move G</strong> to place the gun. Pick <strong>+ Target</strong> and click the map.</li>
+<li>Select a point at the top of the cards. Click a gun card to switch guns.</li></ol>
+<details open><summary>Controls and workspaces</summary><ul><li>Use Controls to hide or show the sidebar. On tablets, tap Back to map or outside the drawer to close it.</li><li>Open Workspaces, enter a name and save a snapshot. Select a saved name to open, rename or delete it.</li><li>Export a backup with Share map before changing devices or upgrading the offline file.</li></ul></details><details open><summary>Map controls</summary>
+<ul><li>Drag a marker to move it. Drag empty space to pan. Scroll to zoom.</li>
+<li>Right-click or long-press for duplicate, rename, team, copy or delete.</li>
+<li><kbd>Esc</kbd> cancels placement. <kbd>Ctrl+Z</kbd> restores the last deletion.</li>
+<li><strong>Find point</strong> centers the selection. <strong>Place multiple</strong> keeps adding points.</li>
+<li>Blue friendly markers are reference points only.</li></ul></details>
+<details><summary>Reading cards</summary><ul>
+<li>Blue identifies Low. Gold identifies High. The selected gun alone shows dispersion and the wind dot.</li>
+<li>Az is azimuth. Elev is elevation. The selected unit appears first. Angles, range and time display as whole numbers. Calculations retain full precision.</li>
+<li>AB means airburst. GND means ground reference. C is the charge.</li>
+<li>Open <strong>Terrain and spread</strong> for more detail. Dotted outlines indicate incomplete spread samples.</li>
+<li>Wind direction uses degrees. Powered rocket wind is unavailable.</li></ul></details>
+<details><summary>Terrain colors</summary><ul>
+<li>Select a gun to sample terrain. Zoom in for finer spacing.</li>
+<li>Purple means Low blocked, High clear. Teal means Low unavailable, High clear.</li>
+<li>Orange means Low triggers early, High clears.</li>
+<li>Red indicates blocked arcs. Gold indicates early airburst.</li>
+<li>Blank cells may be unknown or outside range. Buildings and trees are excluded.</li>
+<li>Area shading checks higher charges too. Cards use the selected charge.</li></ul></details>
+<details><summary>Sharing and merging</summary><ol>
+<li>Choose <strong>Share map</strong>. Full map includes friendly positions and settings. Target data only includes placed non-friendly points and their labels.</li>
+<li>Copy the block and send it privately. Use Import to paste a teammate’s block.</li>
+<li>Check the map and matched IDs. The left ID is incoming. The right ID is local.</li>
+<li>Nearby matches use the same gun model or point type. Reduce the distance for tightly grouped items.</li>
+<li>Merge keeps local settings and wind. Overwriting a match keeps its local ID. Replace entire map loads the full snapshot.</li>
+<li>Undo the last import in Share map during this session.</li></ol></details>
+<details><summary>Offline files</summary><ul><li>Keep Maps and Terrain beside the HTML file.</li><li>Without terrain, enter heights manually. Obstruction checks require a heightmap.</li><li>Shared blocks contain no map imagery. Each player uses their own files.</li></ul></details>
+</dialog>
+
+<script type="application/json" id="pack">null</script>
+<script>
+/*CATALOG*/
+/*ENGINE*/
+/*ASSETS*/
+/*OVERLAYS*/
+/*SCENE*/
+/*COVERAGE*/
+/*MENU*/
+/*UI*/
+/*SHARE*/
+/*SIGHT*/
+</script></html>

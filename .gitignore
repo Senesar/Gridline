@@ -1,0 +1,8 @@
+.env*
+.netlify/
+node_modules/
+.rooms/
+*.log
+*.zip
+Gridline-*.html
+__pycache__/
