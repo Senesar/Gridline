@@ -24,7 +24,7 @@ if netlify:
 if packed:meta['sizes']=sizes
 else:meta['tileRoot']='https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/'
 if netlify:
- meta['mirror']='https://raw.githubusercontent.com/Senesar/Gridline/65440398dce5637f72c8f09d5b69c3c22ba82181/public/'
+ meta['mirror']='https://cdn.jsdelivr.net/gh/Senesar/Gridline@65440398dce5637f72c8f09d5b69c3c22ba82181/public/'
  meta['terrainHashes']={f.relative_to(Path('public')).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for sub in ('grid','height') for f in (data/sub).glob('*') if f.is_file()}
 if '--offline' in sys.argv:
  grids={k:v+[base64.b64encode((data/f'grid/{k}.bin').read_bytes()).decode()] for k,v in meta['grids'].items()}
@@ -40,11 +40,11 @@ for name in scripts:
 html=page.split('<script>')[0]+''.join('<script defer src="'+x+'.js"></script>\n' for x in scripts)+'</html>'
 html=html.replace("script-src 'unsafe-inline' file: 'self'","script-src 'self'").replace("connect-src 'none'","connect-src 'self'").replace('● Offline','Local scene')
 html=html.replace('Keep Maps and Terrain beside the HTML file.','Open needed areas online first. Browser storage may evict cached map files.').replace('JPEG backgrounds load automatically. Original elevation PNGs can be installed using Terrain/Get-Terrain.cmd once while online.', 'Map imagery and available terrain load on demand.')
-if netlify:html=html.replace("connect-src 'self'", "connect-src 'self' https://raw.githubusercontent.com")
+if netlify:html=html.replace("connect-src 'self'", "connect-src 'self' https://raw.githubusercontent.com https://cdn.jsdelivr.net").replace('img-src data:', 'img-src https://cdn.jsdelivr.net data:')
 room=Path('web/room.html').read_text()
 if not packed:
  room=room.split('<dialog id="cacheDialog"')[0]
- html=html.replace("img-src data:", "img-src https://raw.githubusercontent.com data:")
+ html=html.replace("img-src ", "img-src https://raw.githubusercontent.com ")
  (public/'storage.js').unlink(missing_ok=True)
 buttons=('<button id=cacheOpen>Offline maps</button>' if packed else '')+'<button id=roomOpen>Sessions</button>'
 html=html.replace('<button id=help>',buttons+'<button id=help>').replace('<dialog id=guide ',room+'<dialog id=guide ')

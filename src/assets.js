@@ -46,7 +46,11 @@ function detail(g,x,y,width,height,w,h,d){
  const levels=pyramid(M);
  let z=levels.findIndex(l=>l.w>=width*d&&l.h>=height*d);
  if(z<0)z=levels.length-1;
- if(z<=2){status.textContent='Overview · zoom for detail';return}
+ if(z<=2){
+  const failed=hosted?.assetRoot&&preview.some(([img])=>img.complete&&!img.naturalWidth);
+  if(!failed){status.textContent='Overview · zoom for detail';return}
+  z=3 // Cover missing overview tiles with the first detailed level.
+ }
  while(z>3 && (w*levels[z].w/width/256+2)*(h*levels[z].h/height/256+2)>220)z--;
  const l=levels[z],sx=width/l.w,sy=height/l.h;
  let loaded=0,missing=0,pending=0;

@@ -117,8 +117,18 @@ function loadPreview(){
  let w=M[3],h=M[4];while(Math.max(w,h)>1024){w=Math.ceil(w/2);h=Math.ceil(h/2)}
  for(let x=0;x<w;x+=256)for(let y=0;y<h;y+=256){
   const img=new Image();img.onload=()=>{if(M===maps[i])scheduleDraw()};
-  if(hosted?.assetRoot){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer'}
-  img.src=hosted?(hosted.assetRoot||'')+'data/preview/'+i+'/'+x/256+'-'+y/256+'.jpg':'data:image/jpeg;base64,'+tiles[i+'-2-'+x/256+'-'+y/256];
+  if(hosted?.assetRoot){
+   img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+   const tile=x/256+'-'+y/256+'.jpg',path='data/preview/'+i+'/'+tile;
+   // Level 2 fits entirely within Zoomify's first 256-tile group.
+   const urls=[folders.get(M)+'TileGroup0/2-'+tile,hosted.assetRoot+path,hosted.mirror+path];
+   img.onerror=()=>{
+    if(M!==maps[i])return;
+    if(urls.length){img.src=urls.shift();return}
+    img.onerror=null;scheduleDraw()
+   };
+   img.src=urls.shift()
+  }else img.src=hosted?'data/preview/'+i+'/'+x/256+'-'+y/256+'.jpg':'data:image/jpeg;base64,'+tiles[i+'-2-'+x/256+'-'+y/256];
   preview.push([img,x/w,y/h,Math.min(256,w-x)/w,Math.min(256,h-y)/h]);
  }
  $('expected').textContent=M[2].split('/').pop().toLowerCase()+' · '+M[7]+' × '+M[8];
@@ -365,6 +375,7 @@ function syncShade(){
  const available=!!terrainData[id]||!!hosted?.heights.includes(id);
  const ready=heights||builtIn||$('manual').checked;
  $('retryTerrain').hidden=!hosted||!!ready||waiting||!available;
+ $('terrainReason').textContent=hosted&&available?$('terrain').textContent:'Enter heights manually. Terrain shading and airburst checks are unavailable.';
  $('terrainWarning').textContent=!hosted?'Heightmap unavailable':available?'Elevation failed to load · retry in Controls':'No heightmap supplied for '+M[0];
  if(ready||waiting||dismissedTerrain===epoch){
   $('noGrid').hidden=true;clearTimeout(terrainTimer);terrainTimer=null

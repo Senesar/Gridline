@@ -24,7 +24,7 @@ async function mapFetch(path){
  const failures=[];
  for(const root of [hosted.assetRoot||'',...(hosted.mirror?[hosted.mirror]:[])]){
   try{
-   const response=await fetch(root+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'force-cache',signal:AbortSignal.timeout(25000)});
+   const response=await fetch(root+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'default',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{})});
    if(!response.ok)throw Error('HTTP '+response.status);
    const expected=hosted.terrainHashes?.[path];
    if(!expected)return response;
@@ -34,7 +34,7 @@ async function mapFetch(path){
    if(hex!==expected)throw Error('Incorrect file');
    return new Response(bytes)
   }catch(e){
-   failures.push(e.message);
+   failures.push((root===hosted.mirror?'CDN':root?'GitHub':'Local')+' · '+e.message);
    try{await (await caches.open('gridline-'+new URL('./',document.baseURI).pathname+'|data-v1')).delete(root+path)}catch{}
   }
  }

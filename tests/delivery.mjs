@@ -43,6 +43,29 @@ run(`const els={},$=id=>els[id]??={hidden:true},imports={},epoch=1;
 let M=maps[4],heights=null,builtIn=null,cache=new Map();
 const clearTimeout=()=>{},setTimeout=f=>{f();return 1},update=()=>syncShade();`);
 run(ui.slice(ui.indexOf('let dismissedTerrain'),ui.indexOf('function resetImages')));
+assert(read('index.html').includes("connect-src 'self' https://raw.githubusercontent.com https://cdn.jsdelivr.net"));
+assert(read('index.html').includes('img-src https://raw.githubusercontent.com https://cdn.jsdelivr.net'));
+assert.notEqual(new URL(root).origin,new URL(run('hosted.mirror')).origin);
+app.Image=class {complete=true;naturalWidth=0};
+run(ui.slice(ui.indexOf('let preview=[]'),ui.indexOf('function elevation')));
+let count=0;
+for(let i=0;i<40;i++){
+ run('M=maps['+i+'];loadPreview()');
+ const images=run('preview.map(t=>t[0])');
+ const name=encodeURIComponent(run('M[0]'));
+ for(const img of images){
+  assert(img.src.startsWith(run('hosted.tileRoot')+name+'/TileGroup0/2-'));
+  const tile=img.src.split('/2-').pop();
+  img.onerror();assert.equal(img.src,root+'data/preview/'+i+'/'+tile);
+  assert(existsSync('public/data/preview/'+i+'/'+tile));
+  img.onerror();assert.equal(img.src,run('hosted.mirror')+'data/preview/'+i+'/'+tile);
+  count++
+ }
+}
+assert.equal(count,504);
+run("M=maps[4];loadPreview();detail({},0,0,500,500,500,500,1)");
+assert(run("detailCache.size>0 && [...detailCache.values()].every(img=>img.src.includes('/3-'))"));
+console.log('40 zoomed-out maps, 504 overview tiles, both fallback routes and level 3 recovery passed');
 const hashes=run('hosted.terrainHashes');
 assert.equal(Object.keys(hashes).length,38);
 let attempts=0;

@@ -116,3 +116,7 @@ The Netlify build publishes only the app shell from dist/. The map overviews, gr
 The service worker caches successful map responses as the player browses. Browsers may evict cached data. The ordinary python3 build.py target keeps local overview and terrain paths for other hosts. For a fully local server, install both detail packs before building. Close older tabs and reopen after deployment.
 
 Unchanged room reads omit the roster, owners and map state. Changes to roles or the roster still arrive without a map edit. Saved edits are queued promptly. After a successful main-branch test run, the release job publishes the offline ZIP, standalone HTML and checksums at https://github.com/Senesar/Gridline/releases. No downloadable archive is copied into dist/.
+
+### Build 24.2
+
+The Netlify overview uses level 2 from the same ArmaMapsTiles revision as the zoomed-in map. Individual missing images retry through Gridline's GitHub files and jsDelivr. If a tile is still missing the renderer uses level 3 at full extent. Elevations try GitHub and then jsDelivr, verifying both against the build's file hashes. Neither route uses Netlify for map data. The warning distinguishes absent elevation coverage from failed downloads and includes the loader error. Controls → Retry elevation retries without clearing the scene.

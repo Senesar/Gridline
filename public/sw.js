@@ -1,6 +1,6 @@
-const BUILD="cad21a3794fd921e",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js"],ROOTS=["https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/"];
+const BUILD="a8e212df12a5b42a",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js"],ROOTS=["https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/"];
 const base=new URL('./',self.location.href),prefix='gridline-'+base.pathname+'|',cacheName=prefix+BUILD,dataName=prefix+'data-v1';
-self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL))));
+self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==cacheName&&k!==dataName){
   const old=await caches.open(k),data=await caches.open(dataName);

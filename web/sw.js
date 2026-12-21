@@ -1,5 +1,5 @@
 const base=new URL('./',self.location.href),prefix='gridline-'+base.pathname+'|',cacheName=prefix+BUILD,dataName=prefix+'data-v1';
-self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL))));
+self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==cacheName&&k!==dataName){
   const old=await caches.open(k),data=await caches.open(dataName);
