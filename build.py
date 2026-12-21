@@ -13,14 +13,17 @@ for file in sorted(data.rglob('*')):
  if file.is_file() and file.suffix in ('.jpg','.png','.bin'):
   sizes[file.relative_to(public).as_posix()]=file.stat().st_size
 sizes_path.write_text(json.dumps(sizes,sort_keys=True,indent=1)+'\n')
-meta['sizes']=sizes
+# Pack-free deployments use immutable upstream JPEGs, without Netlify tile requests.
+packed=(data/'detail').is_dir()
+if packed:meta['sizes']=sizes
+else:meta['tileRoot']='https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/'
 if '--offline' in sys.argv:
  grids={k:v+[base64.b64encode((data/f'grid/{k}.bin').read_bytes()).decode()] for k,v in meta['grids'].items()}
  previews={f.parent.name+'-2-'+f.stem:base64.b64encode(f.read_bytes()).decode() for f in (data/'preview').glob('*/*.jpg')}
  html=page
  for k in chunks:html=html.replace('/*'+k.upper()+'*/',(src/(k+'.js')).read_text())
  Path('Gridline-23.html').write_text(html.replace('/*CATALOG*/','const hosted=null,terrainData='+json.dumps(grids)+',tiles='+json.dumps(previews)+';'+catalog))
-scripts=['catalog','load']+chunks+['sync','rooms','storage']
+scripts=['catalog','load']+chunks+['sync','rooms']+(['storage'] if packed else [])
 for name in scripts:
  if name=='catalog':body='const hosted='+json.dumps(meta)+',terrainData=hosted.grids;\n'+catalog
  else:body=(Path('src' if name in chunks else 'web')/(name+'.js')).read_text()
@@ -28,7 +31,13 @@ for name in scripts:
 html=page.split('<script>')[0]+''.join('<script defer src="'+x+'.js"></script>\n' for x in scripts)+'</html>'
 html=html.replace("script-src 'unsafe-inline' file: 'self'","script-src 'self'").replace("connect-src 'none'","connect-src 'self'").replace('● Offline','Local scene')
 html=html.replace('Keep Maps and Terrain beside the HTML file.','Open needed areas online first. Browser storage may evict cached map files.').replace('JPEG backgrounds load automatically. Original elevation PNGs can be installed using Terrain/Get-Terrain.cmd once while online.', 'Map imagery and available terrain load on demand.')
-html=html.replace('<button id=help>', '<button id=cacheOpen>Offline maps</button><button id=roomOpen>Sessions</button><button id=help>').replace('<dialog id=guide ',Path('web/room.html').read_text()+'<dialog id=guide ')
+room=Path('web/room.html').read_text()
+if not packed:
+ room=room.split('<dialog id="cacheDialog"')[0]
+ html=html.replace("img-src data:", "img-src https://raw.githubusercontent.com data:")
+ (public/'storage.js').unlink(missing_ok=True)
+buttons=('<button id=cacheOpen>Offline maps</button>' if packed else '')+'<button id=roomOpen>Sessions</button>'
+html=html.replace('<button id=help>',buttons+'<button id=help>').replace('<dialog id=guide ',room+'<dialog id=guide ')
 (public/'index.html').write_text(html)
 shell=['index.html']+[x+'.js' for x in scripts]
 h=hashlib.sha256()

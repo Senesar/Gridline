@@ -240,7 +240,7 @@
    $('roomCode').value='';forget();checkpoint();
    report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:4000)
   }catch(e){if(resume&&[410,403].includes(e.status))forget();report(e.message)}
-  finally{$('playerPass').value=$('roomPassword').value='';$('joinRoom').disabled=$('createRoom').disabled=false}
+  finally{if(room)$('playerPass').value=$('roomPassword').value='';$('joinRoom').disabled=$('createRoom').disabled=false}
  }
  function leave(){
   const departure=room.stopped?null:request({action:'leave',code:room.code}).catch(()=>{});
@@ -260,6 +260,7 @@
  $('forgetRoom').onclick=()=>{forget();$('roomOpen').textContent='Sessions'};
  $('keepRoom').onchange=()=>{if(!$('keepRoom').checked)forget();else checkpoint()};
  if(pending())$('roomOpen').textContent='Resume room';
+ dialog.onclose=()=>{$('playerPass').value=$('roomPassword').value=''};
  $('createRoom').onclick=()=>enter(true);$('joinRoom').onclick=()=>enter(false);
  $('leaveRoom').onclick=()=>pageAction('Leave room?','Unsynced changes will be lost. Export first to keep a copy.','Leave',leave);
  $('endRoom').onclick=()=>pageAction('Close room?','All players will be disconnected.','Close room',async()=>{

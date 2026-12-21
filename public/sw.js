@@ -1,4 +1,4 @@
-const BUILD="23a504ef6c6967c4",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js", "storage.js"];
+const BUILD="42b2a6e88716ae91",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js"];
 const base=new URL('./',self.location.href),prefix='gridline-'+base.pathname+'|',cacheName=prefix+BUILD,dataName=prefix+'data-v1';
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

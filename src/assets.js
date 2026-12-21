@@ -4,6 +4,7 @@ const detailCache=new Map(),folders=new Map();
 function probeFolder(m){
  if(hosted){
   if(m===maps[40]||folders.has(m))return;
+  if(hosted.tileRoot){folders.set(m,hosted.tileRoot+encodeURIComponent(m[0])+'/');return}
   const id=maps.indexOf(m);folders.set(m,'pending');
   tileBlob(id,3,0,0).then(()=>folders.set(m,'web/'),()=>folders.set(m,null)).finally(scheduleDraw);return
  }
@@ -45,7 +46,7 @@ function detail(g,x,y,width,height,w,h,d){
  const levels=pyramid(M);
  let z=levels.findIndex(l=>l.w>=width*d&&l.h>=height*d);
  if(z<0)z=levels.length-1;
- if(z<=2){status.textContent='JPEG folder found · zoom for detail';return}
+ if(z<=2){status.textContent='Overview · zoom for detail';return}
  while(z>3 && (w*levels[z].w/width/256+2)*(h*levels[z].h/height/256+2)>220)z--;
  const l=levels[z],sx=width/l.w,sy=height/l.h;
  let loaded=0,missing=0,pending=0;
@@ -55,7 +56,8 @@ function detail(g,x,y,width,height,w,h,d){
   const url=root+'TileGroup'+group+'/'+z+'-'+i+'-'+j+'.jpg';
   let img=detailCache.get(url);
   if(!img){
-   img=new Image();img.onload=img.onerror=scheduleDraw;if(hosted)webTile(img,maps.indexOf(M),z,i,j);else img.src=url;
+   img=new Image();img.onload=img.onerror=scheduleDraw;if(hosted&&!hosted.tileRoot)webTile(img,maps.indexOf(M),z,i,j);
+   else{if(hosted){img.referrerPolicy='no-referrer';img.decoding='async'}img.src=url}
   }else detailCache.delete(url);
   detailCache.set(url,img);
   if(!img.complete){pending++;continue}
@@ -64,7 +66,7 @@ function detail(g,x,y,width,height,w,h,d){
   g.drawImage(img,left,top,img.naturalWidth*sx+.25,img.naturalHeight*sy+.25);loaded++;
  }
  while(detailCache.size>300)detailCache.delete(detailCache.keys().next().value);
- status.textContent=missing?'Overview fallback · local tiles missing':pending?'Reading local tiles…':'Local detail · '+l.w+' × '+l.h;
+ status.textContent=missing?'Overview fallback · detail unavailable':pending?'Loading map detail…':(hosted?.tileRoot?'ArmaMapsTiles · ':'Local detail · ')+l.w+' × '+l.h;
 }
 // Reconstruct signed palette samples one row at a time from the archived horizontal differences.
 async function unpackTerrain(id){

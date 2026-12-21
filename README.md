@@ -6,7 +6,7 @@ Gridline runs as a Netlify site, a portable Node service, an ordinary static sit
 
 ## Install the map files
 
-The source package includes a prebuilt public directory, 40 overview maps, Dunaj relief, 29 PNG heightmaps and nine fallback grids, with seven overlapping maps. To enable full detail, extract BOTH Gridline-16-Maps-A.zip and Gridline-16-Maps-B.zip directly into public. The result should include public/data/detail/0/3/0-0.bin. Keep the original public/data/manifest.json. These packs are separate from the original standalone Maps folder.
+The source package includes a prebuilt public directory, 40 overview maps, Dunaj relief, 29 PNG heightmaps and nine fallback grids, with seven overlapping maps. By default, web builds request only visible high-resolution JPEG tiles directly from [ArmaMapsTiles](https://github.com/ArmaMapTiles/ArmaMapsTiles) at a pinned revision. The default build omits the bulk map download manager. Overview images, heightmaps, app files and room traffic still use the hosting service. For a self-contained host with the download manager, extract BOTH Gridline-16-Maps-A.zip and Gridline-16-Maps-B.zip directly into public. The result should include public/data/detail/0/3/0-0.bin. Keep the original public/data/manifest.json. These packs are separate from the original standalone Maps folder.
 
 Before publishing, confirm redistribution rights for any map or mod assets you host. The repository should remain private until then. A private repository does not automatically make the deployed site private.
 
@@ -37,7 +37,7 @@ Sessions → Create room publishes the current game scene to the configured serv
 
 The browser polls about every four seconds when idle in a visible tab, less frequently in a hidden tab. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. The server stores room data for up to 12 hours of access. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
 
-If the service is down, keep using local maps and Share map. Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
+If the service is down, keep using local maps and Share map. With local detail packs installed, Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
 
 ## Maintenance and tests
 

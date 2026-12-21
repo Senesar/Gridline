@@ -36,7 +36,7 @@ function assign(previous,state,owners,actor,restricted){
 }
 export async function rooms(req,db,secret){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'JSON POST required'},405);
- if(!secret)return reply({error:'Rooms are disabled on this host.'},503);
+ if(!secret)return reply({error:'Rooms unavailable. The site owner must set GRIDLINE_HOST_KEY for Functions and redeploy.'},503);
  try{
   if(+req.headers.get('content-length')>150000)return reply({error:'Scene too large'},413);
   const raw=await req.text();if(Buffer.byteLength(raw)>150000)return reply({error:'Scene too large'},413);

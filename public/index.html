@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data: blob: file: 'self'; worker-src 'self' blob:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src https://raw.githubusercontent.com data: blob: file: 'self'; worker-src 'self' blob:; connect-src 'self'">
 <title>Gridline • Reforger</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101719;color:#e8eeea;font:14px system-ui;--mint:#9be9ce;--gold:#ffbb78;--line:#354143;color-scheme:dark}header,footer,.row,.bar{display:flex;align-items:center;gap:10px}header{padding:16px 3%;border-bottom:1px solid var(--line)}strong{font-size:18px;letter-spacing:2px}small,.cap,summary,footer{font:11px monospace;letter-spacing:1px;text-transform:uppercase;color:#acbbba}span.grow{flex:1}button,select,input,.btn{font:inherit;background:#202c2f;border:1px solid #455457;color:inherit;border-radius:6px;padding:10px;min-width:0}input[hidden]{display:none}input,select{width:100%;margin-top:6px}input{font:15px monospace}input[readonly]{color:var(--mint)}button,.btn,summary{cursor:pointer}button:hover,.btn:hover,button.active{border-color:var(--mint);color:var(--mint)}main{margin:18px auto;width:min(95%,1500px);display:grid;grid-template-columns:330px 1fr;gap:16px}aside,article,.results,dialog{border:1px solid var(--line);border-radius:12px;background:#172124;overflow:hidden}aside{padding:17px}label{display:block;color:#bdcac9;font-size:13px;flex:1}select{color:white}aside>.row,aside>label{margin-top:13px}hr{border:0;border-top:1px solid var(--line);margin:18px 0}.mint,.active{color:var(--mint)}.gold{color:var(--gold)}.bar{flex-wrap:wrap;padding:10px 14px}.bar select{width:auto;max-width:180px;margin:0}.map{height:clamp(370px,54vh,800px);position:relative;background:#101c20}canvas{width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}.results{padding:16px;margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:16px}b{display:block;font:600 21px monospace;margin:7px 0 4px}p{color:#b6c6c6;line-height:1.55;font-size:13px}footer{grid-column:1/-1;line-height:1.5}summary{padding:6px 0}dialog{max-width:min(500px,94vw);color:white;overflow:auto;padding:22px}dialog::backdrop{background:#000a}#notice{color:var(--gold);font-size:13px}.btn{display:inline-block;margin:6px 0}.bar button{padding:8px 11px}#cursor{font:12px monospace;margin-left:auto}section{min-width:0}#logo{border:1px solid var(--mint);border-radius:50%;font:22px monospace;color:var(--mint);padding:0 5px}
@@ -163,7 +163,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 #sightPlot{width:100%;background:#09161d;border-radius:6px;cursor:crosshair}
 #sightNote{color:#a9f3de;font-weight:600}#sightDialog small{display:block;line-height:1.5;color:#bed4d4}
 </style>
-<header><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>Local scene</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=cacheOpen>Offline maps</button><button id=roomOpen>Sessions</button><button id=help>Guide</button></header>
+<header><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>Local scene</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=roomOpen>Sessions</button><button id=help>Guide</button></header>
 <main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
 <div class="row controls"><select id=gun aria-label="Selected gun"></select><button id=addGun>+ Gun</button><button id=delGun>Delete</button></div>
 <label>Gun name<input id=gunNameField maxlength=28 placeholder="Selected gun name"></label><label>Weapon<select id=w></select></label><label>Ammunition<select id=a></select></label>
@@ -234,7 +234,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <label>Room password<input id="playerPass" maxlength="128" type="password" autocomplete="off"></label>
 <small>Use a unique password of 12–128 characters. Names start with a letter or number and allow spaces, periods, underscores and hyphens. First sign-in reserves the name for this room. Use the same invitation type to return. Signing in again ends the previous login.</small>
 <p>Create a 12-hour room from this map, including friendly positions, guns, names and wind. The host controls editor access.</p>
-<label>Server passphrase for creation only<input id="roomPassword" type="password" autocomplete="off"></label>
+<label>Host passphrase · provided by the site owner<input id="roomPassword" type="password" autocomplete="off"></label>
 <button id="createRoom">Create room</button>
 <hr><label>Invitation or recovery code<input id="roomCode" autocomplete="off" maxlength="48" spellcheck="false"></label>
 <button id="joinRoom">Join room</button>
@@ -254,17 +254,6 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <button id="leaveRoom">Leave</button> <button id="endRoom">Close for everyone</button>
 </div>
 <p role="status" id="roomMessage"></p>
-</dialog>
-<dialog id="cacheDialog" aria-labelledby="cacheTitle">
-<form method="dialog" class="row"><h2 id="cacheTitle">Offline maps</h2><span class="grow"></span><button>Close</button></form>
-<p>Save an overview and available terrain on this browser. Full detail requires the hosted map packs. Browser storage can be cleared automatically.</p>
-<label>Map <select id="cacheMap"></select></label>
-<label><input type="checkbox" id="cacheDetail"> Include full detail</label>
-<p id="cacheCounts"></p><progress id="cacheProgress" max="1" value="0" aria-label="Files saved"></progress>
-<p id="cacheSpace"></p><p id="cacheInfo" role="status"></p>
-<button id="cacheSave">Save map</button> <button id="cacheStop" disabled>Stop</button>
-<hr><div class="row"><button id="dropDetail" disabled>Remove detail</button><button id="dropMap" disabled>Remove selected map</button></div>
-<small>Only downloaded map files are removed. Workspaces stay saved. Viewing a map online may cache it again.</small>
 </dialog>
 <dialog id=guide aria-labelledby=guideTitle>
 <form method=dialog class=row><h2 id=guideTitle>Gridline guide</h2><button>Close</button></form>
@@ -315,5 +304,4 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <script defer src="sight.js"></script>
 <script defer src="sync.js"></script>
 <script defer src="rooms.js"></script>
-<script defer src="storage.js"></script>
 </html>

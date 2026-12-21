@@ -44,7 +44,17 @@ try{
  await call({action:'read',code:codes.viewer},410);
  assert.equal((await fetch(url+'server/api.mjs')).status,404);
  const a=player(),b=player(),viewer=player();
+ if(a.run('hosted.tileRoot')){
+  assert(!html.includes('id=cacheOpen')&&!html.includes('id="cacheSave"')&&!files.includes('storage.js'));
+  assert(html.includes('img-src https://raw.githubusercontent.com'));
+  assert(a.run("folders.get(maps[1]).startsWith('https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/')"));
+ }
+ await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('roomPassword').value='incorrect';$('createRoom').onclick()");
+ assert(a.run("$('playerPass').value==='room-test-password'&&$('roomPassword').value==='incorrect'"));
+ a.run("$('rooms').onclose()");
+ assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
  await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('roomPassword').value='test-only-passphrase';$('createRoom').onclick()");
+ assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
  const edit=a.run("$('editCode').value"),view=a.run("$('viewCode').value");
  assert(edit&&view);
  for(const [who,key] of [[b,edit],[viewer,view]])await who.run("$('playerName').value='"+(who===b?'User':'Observer')+"';$('playerPass').value='room-test-password';$('roomCode').value='"+key+"';$('joinRoom').onclick()");
