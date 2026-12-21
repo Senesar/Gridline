@@ -117,7 +117,7 @@ function useBuiltIn(fallback=false){
  reliefLayer=null;
  if(!terrainData[id]||(!fallback&&hosted?.heights.includes(id)))return;
  $('terrain').textContent='Reading terrain…';
- terrainJob=terrainJob.then(async()=>{
+ terrainJob=trackTerrain(stamp,terrainJob.then(async()=>{
   if(stamp!==epoch)return;
   const data=await unpackTerrain(id);
   if(stamp!==epoch)return;
@@ -127,5 +127,6 @@ function useBuiltIn(fallback=false){
    $('terrain').textContent='Estimated terrain · '+data.step+' m spacing'+(id===16?' · Chernarus uses archive minimum −204.78 m':'');
   }
   update()
- }).catch(()=>{if(stamp===epoch)$('terrain').textContent='Terrain unavailable · enter heights manually'})
+ }).catch(error=>{if(stamp===epoch&&!heights)$('terrain').textContent='Grid failed · '+error.message}));
+ return terrainJob
 }

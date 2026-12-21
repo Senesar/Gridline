@@ -346,14 +346,33 @@ function update(){
  $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();quickView();draw();saveScene()
 }
 let dismissedTerrain=-1,terrainTimer;
+const terrainPending=new Map();
+function trackTerrain(stamp,job){
+ terrainPending.set(stamp,(terrainPending.get(stamp)||0)+1);
+ syncShade();
+ return job.finally(()=>{
+  const count=terrainPending.get(stamp)-1;
+  if(count)terrainPending.set(stamp,count);else terrainPending.delete(stamp);
+  if(stamp===epoch)syncShade()
+ })
+}
+$('retryTerrain').onclick=()=>{
+ dismissedTerrain=-1;
+ useBuiltIn();loadInstalledTerrain();syncShade()
+};
 function syncShade(){
- if(heights||builtIn||dismissedTerrain===epoch){
+ const waiting=terrainPending.has(epoch),id=maps.indexOf(M);
+ const available=!!terrainData[id]||!!hosted?.heights.includes(id);
+ const ready=heights||builtIn||$('manual').checked;
+ $('retryTerrain').hidden=!hosted||!!ready||waiting||!available;
+ $('terrainWarning').textContent=!hosted?'Heightmap unavailable':available?'Elevation failed to load · retry in Controls':'No heightmap supplied for '+M[0];
+ if(ready||waiting||dismissedTerrain===epoch){
   $('noGrid').hidden=true;clearTimeout(terrainTimer);terrainTimer=null
  }else if(!terrainTimer&&$('noGrid').hidden){
   const stamp=epoch;
   terrainTimer=setTimeout(()=>{
    terrainTimer=null;
-   if(stamp===epoch&&!heights&&!builtIn&&dismissedTerrain!==epoch)$('noGrid').hidden=false
+   if(stamp===epoch&&!terrainPending.has(stamp)&&!heights&&!builtIn&&!$('manual').checked&&dismissedTerrain!==epoch)$('noGrid').hidden=false
   },650)
  }
 }
@@ -370,7 +389,12 @@ function resetImages(){
 // Browsers restrict canvas reads from adjacent file URLs. The optional
 // installer writes one base64 data module per verified PNG for local loading.
 function loadInstalledTerrain(){
- if(hosted)return webTerrain(maps.indexOf(M),epoch);
+ if(hosted){
+  const id=maps.indexOf(M);
+  if(hosted.heights.includes(id))return trackTerrain(epoch,webTerrain(id,epoch));
+  if(!terrainData[id])$('terrain').textContent='No elevation data supplied for '+M[0];
+  return
+ }
  const stamp=epoch,name=M[2].split('/').pop().toLowerCase();
  if(!document.createElement||maps.indexOf(M)===40||terrainFiles.has(name))return;
  const script=document.createElement('script');
@@ -407,7 +431,7 @@ async function loadImage(input,isHeight){
    background=img;
   }
   imports[input.id]=file;$('save').disabled=false;
-   $('files').textContent='Loaded '+file.name;update();
+   $('files').textContent='Loaded '+file.name;update();return true;
  }catch(e){if(stamp!==epoch)return;
  if(isHeight)$('terrain').textContent=heights?'Previous terrain retained':'Manual heights';
  $('files').textContent='Import failed. '+e.message+' Previous data retained.'}

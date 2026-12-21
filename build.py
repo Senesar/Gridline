@@ -20,9 +20,12 @@ if netlify:
  public=Path('dist')
  public.mkdir(exist_ok=True)
  if (public/'data').exists():raise SystemExit('Remove stale dist/data before deployment')
- meta['assetRoot']='https://raw.githubusercontent.com/Senesar/Gridline/b168211c2b778a4be8d356efa8b596cf37630238/'
+ meta['assetRoot']='https://raw.githubusercontent.com/Senesar/Gridline/b168211c2b778a4be8d356efa8b596cf37630238/public/'
 if packed:meta['sizes']=sizes
 else:meta['tileRoot']='https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/'
+if netlify:
+ meta['mirror']='https://raw.githubusercontent.com/Senesar/Gridline/65440398dce5637f72c8f09d5b69c3c22ba82181/public/'
+ meta['terrainHashes']={f.relative_to(Path('public')).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for sub in ('grid','height') for f in (data/sub).glob('*') if f.is_file()}
 if '--offline' in sys.argv:
  grids={k:v+[base64.b64encode((data/f'grid/{k}.bin').read_bytes()).decode()] for k,v in meta['grids'].items()}
  previews={f.parent.name+'-2-'+f.stem:base64.b64encode(f.read_bytes()).decode() for f in (data/'preview').glob('*/*.jpg')}
@@ -51,4 +54,4 @@ h=hashlib.sha256()
 for name in shell:h.update((public/name).read_bytes())
 h.update(Path('web/sw.js').read_bytes())
 h.update(b'gridline-assets-v1')
-(public/'sw.js').write_text('const BUILD="'+h.hexdigest()[:16]+'",SHELL='+json.dumps(shell)+',ROOTS='+json.dumps([meta[k] for k in ['assetRoot','tileRoot'] if k in meta])+';\n'+Path('web/sw.js').read_text())
+(public/'sw.js').write_text('const BUILD="'+h.hexdigest()[:16]+'",SHELL='+json.dumps(shell)+',ROOTS='+json.dumps([meta[k] for k in ['assetRoot','tileRoot','mirror'] if k in meta])+';\n'+Path('web/sw.js').read_text())

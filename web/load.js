@@ -20,17 +20,37 @@ async function webTile(img,id,z,x,y){
   img.src=url
  }catch{scheduleDraw()}
 }
-function mapFetch(path){
- return fetch((hosted.assetRoot||'')+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'force-cache'})
+async function mapFetch(path){
+ const failures=[];
+ for(const root of [hosted.assetRoot||'',...(hosted.mirror?[hosted.mirror]:[])]){
+  try{
+   const response=await fetch(root+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'force-cache',signal:AbortSignal.timeout(25000)});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const expected=hosted.terrainHashes?.[path];
+   if(!expected)return response;
+   const bytes=await response.arrayBuffer();
+   const sum=await crypto.subtle.digest('SHA-256',bytes);
+   const hex=Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
+   if(hex!==expected)throw Error('Incorrect file');
+   return new Response(bytes)
+  }catch(e){
+   failures.push(e.message);
+   try{await (await caches.open('gridline-'+new URL('./',document.baseURI).pathname+'|data-v1')).delete(root+path)}catch{}
+  }
+ }
+ throw Error(failures.join(' / '))
 }
 async function webTerrain(id,stamp){
  if(!hosted.heights.includes(id))return;
+ $('terrain').textContent='Loading elevation · '+maps[id][0];
  try{
   const response=await mapFetch('data/height/'+id+'.png');
-  if(!response.ok)throw Error();
   const file=new File([await response.blob()],maps[id][2].split('/').pop(),{type:'image/png'});
-  if(epoch===stamp&&!imports.heightfile&&!$('manual').checked)await loadImage({id:'heightfile',files:[file],local:true},true)
- }catch{
-  if(epoch===stamp&&!heights){$('terrain').textContent='Terrain unavailable · check connection';useBuiltIn(true)}
+  if(epoch!==stamp||imports.heightfile||$('manual').checked)return;
+  if(!await loadImage({id:'heightfile',files:[file],local:true},true))throw Error('PNG decode failed')
+ }catch(error){
+  if(epoch!==stamp||heights||$('manual').checked)return;
+  $('terrain').textContent='Heightmap failed · '+error.message;
+  if(terrainData[id])return useBuiltIn(true)
  }
 }

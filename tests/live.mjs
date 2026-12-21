@@ -19,7 +19,7 @@ function player(records=new Map()){
  const sessionStorage={getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
  const p=vm.createContext({matchMedia:()=>({matches:true,addEventListener(){}}),URL,sessionStorage,source:html,console,crypto,TextEncoder,TextDecoder,Response,Blob,atob,btoa,AbortSignal,
   fetch:(path,o)=>fetch(new URL(path,url),o),navigator:{onLine:true},addEventListener(){},requestAnimationFrame(){},
-  setTimeout(f,ms){if([300,2000,4000,5000,15000,60000,8000,16000,32000].includes(ms)||ms===650||ms===600||ms===900||ms===6500||ms===1200){p.tick=f;p.delay=ms}return 1}, clearTimeout(){}});
+  setTimeout(f,ms){if(f.name==="tick"&&([300,2000,4000,5000,15000,60000,8000,16000,32000].includes(ms)||ms===650||ms===600||ms===900||ms===6500||ms===1200)){p.tick=f;p.delay=ms}return 1}, clearTimeout(){}});
  const run=s=>vm.runInContext(s,p);
  run(mock+';document.addEventListener=()=>{};');
  scripts.forEach(run);
