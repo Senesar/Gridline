@@ -32,6 +32,7 @@ function player(records=new Map()){
  run("$('keepRoom').checked=true");return {run,p,records}
 }
 try{
+ assert.equal((await fetch(url)).headers.get('x-frame-options'),'DENY');
  assert(!html.includes('roomPassword')&&!html.includes('Host passphrase'));
  await call({action:'create',name:'Host',pass:'short',state},400);
  const {codes,identity}=await call({action:'create',name:'Host',pass,state});
@@ -84,6 +85,11 @@ try{
   return true
  })()`));
  console.log('Marker search, preferences, two-finger zoom and four crowded canvas sizes passed');
+ const mismatch=player();
+ await mismatch.run("$('playerName').value='Version';$('playerPass').value='room-test-password';$('createRoom').onclick()");
+ mismatch.p.fetch=async()=>new Response('{}',{headers:{'Content-Type':'application/json','X-Gridline-Protocol':'2'}});
+ await mismatch.p.tick();
+ assert(mismatch.run("$('webStatus').textContent.includes('Incompatible')&&$('addGun').disabled"));
  const a=player(),b=player(),viewer=player();
  if(a.run('hosted.tileRoot')){
   assert(!html.includes('id=cacheOpen')&&!html.includes('id="cacheSave"')&&!files.includes('storage.js'));

@@ -1,6 +1,6 @@
 // Portable single-process server. Keep the database outside the public directory.
 import {createServer} from 'node:http';
-import {readFile,writeFile,rename,mkdir,readdir,unlink} from 'node:fs/promises';
+import {readFile,writeFile,rename,mkdir,readdir,unlink,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {rooms} from './api.mjs';
@@ -8,7 +8,11 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
 export async function start({port=8080,host='127.0.0.1',dir='.rooms' }={}){
  const location=resolve(dir);
  if(location===resolve(root)||location.startsWith(root))throw Error('Room storage must be outside public/');
+ const publicDir=await realpath(root);
+ const withinPublic=file=>file===publicDir||file.startsWith(publicDir+sep);
  await mkdir(dir,{recursive:true,mode:0o700});
+ dir=await realpath(dir);
+ if(withinPublic(dir))throw Error('Room storage must be outside public/');
  const path=id=>resolve(dir,id+'.json');
  let pending=Promise.resolve();
  const lock=task=>{const p=pending.then(task);pending=p.catch(()=>{});return p};
@@ -29,6 +33,9 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms' }={}){
  });
  await sweep();const timer=setInterval(()=>sweep().catch(()=>{}),3600000).unref();
  const server=createServer(async(req,res)=>{
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
   try{
    const url=new URL(req.url,'http://localhost');
    if(url.pathname==='/api/rooms'){
@@ -46,7 +53,9 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms' }={}){
    if(!file.startsWith(root)||file.includes('\0'))return res.writeHead(403).end();
    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.json':'application/json','.bin':'application/octet-stream'}[extname(file)];
    if(!type)return res.writeHead(404).end();
-   const bytes=await readFile(file);
+   const resolved=await realpath(file);
+   if(!withinPublic(resolved)||extname(resolved)!==extname(file))return res.writeHead(403).end();
+   const bytes=await readFile(resolved);
    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}).end(req.method==='HEAD'?undefined:bytes)
   }catch{res.writeHead(404).end()}
  });

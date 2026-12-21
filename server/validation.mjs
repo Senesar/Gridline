@@ -20,8 +20,9 @@ export function validScene(s){
    if(!list(p,3)||!p.every((x,i)=>x===null||range(x,i===2?-899:0,i===2?10000:map[3+i])))return false;
    ids.add(id);numbers.add(n);
    if(!gun){if(!['target','base','logi','artillery','friendly'].includes(key))return false;continue}
+   if(!Number.isInteger(a)||a<0||!Number.isInteger(r)||r<0)return false;
    const item=profiles.find(w=>w.key===key)?.ammo[a];
-   if(!Number.isInteger(a)||!item||item.name!==ammo||!Number.isInteger(r)||!item.rings[r]||item.rings[r][0]!==ring||![0,1].includes(unit)||!Number.isInteger(mask)||!range(mask,0,31))return false
+   if(!item||item.name!==ammo||!item.rings[r]||item.rings[r][0]!==ring||![0,1].includes(unit)||!Number.isInteger(mask)||!range(mask,0,31))return false
   }
  }
  return true

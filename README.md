@@ -1,4 +1,4 @@
-# Gridline 0.27 · Arma Reforger
+# Gridline 0.28 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -48,6 +48,10 @@ Use Python 3.10+ and Node 22+. Run from the repository root.
     node tests/check15.cjs
     node tests/live.mjs
     node tests/netlify.mjs
+    node tests/protocol.mjs
+    node tests/accounts.mjs
+    node tests/recovery.mjs
+    node tests/stress.mjs
     python3 tests/assets.py
 
 build.py writes public/index.html, scripts and the service worker. It never changes public/data. The offline option also reconstructs Gridline-24.html. Edit src for shared behavior, web for browser transport and caching, server for the common room API, and netlify/functions for the provider adapter. Bump the asset revision in build.py when changing map data. import_assets.py is for rebuilding base map assets from a combined original 0.15 source and terrain directory only.
@@ -162,3 +166,15 @@ The saved copy is local to this browser and hosted site path. Forget saved PNG r
 Retry map images clears the current in-memory imagery and requests the map again without clearing positions. Retry elevation revalidates corrupted downloads. A blocked cache falls back to network access when available.
 
 Room requests require JSON and are bounded to 150,000 bytes during reading. The server rejects browser requests marked cross-site. These checks complement account checks and creation throttling. They do not cap aggregate public traffic. Run node tests/recovery.mjs to check map coverage, cache recovery and isolation of locally stored files.
+
+## 0.28 · Room compatibility and smaller edits
+
+Gridline advertises room protocol 1 in requests and the X-Gridline-Protocol response header. Clients without a protocol field keep the full-scene path. This client uses full writes with servers that omit the header. If a server reports an incompatible protocol, export pending changes before reloading.
+
+Small updates to existing markers or wind use the exact last synchronized revision. The server rebuilds and validates the scene, including current ownership and editor policy. A client one revision behind can receive the changed rows and retain its ownership list. Full scenes are used for structural edits, recovery, conflicts, and larger gaps between revisions.
+
+Run node tests/protocol.mjs to reproduce the payload comparison. With 32 points and one renamed point, uncompressed write request JSON fell from 2,884 to 230 bytes. The next viewer read response fell from 5,199 to 787 bytes. These measurements exclude HTTP headers, compression, function execution and database traffic. Polling frequency is unchanged.
+
+The portable server checks resolved file paths against the public directory, keeps room storage outside it, and sends anti-framing and referrer headers. Keep the public directory read-only to untrusted users. The room API also checks update revisions, protocol compatibility and relative ordering of markers protected by the ownership policy.
+
+Elevation coverage remains at 31 of 41 maps. No new terrain dataset was added.

@@ -251,9 +251,34 @@
    guns.forEach((v,i)=>v.liveId=state.guns[i][0]);targets.forEach((v,i)=>v.liveId=state.points[i][0])
   }finally{applying=false;restrictions()}
  }
+ let supportsDelta=false;
+ function changesBetween(base,local){
+  const delta={};
+  if(!equal(base.wind,local.wind))delta.wind=local.wind;
+  for(const kind of ['guns','points']){
+   const prev=base[kind],rows=local[kind];
+   if(prev.length!==rows.length||rows.some(([id],i)=>id!==prev[i][0]))return null;
+   const changed=rows.filter((row,i)=>!equal(row[1],prev[i][1]));
+   if(changed.length)delta[kind]=changed
+  }
+  const size=JSON.stringify(delta).length;
+  return size>2&&size<JSON.stringify(local).length&&size<12000?delta:null
+ }
+ function expandDelta(base,delta){
+  const result={...base,wind:delta.wind||base.wind};
+  for(const kind of ['guns','points']){
+   if(!delta[kind])continue;
+   const changes=new Map(delta[kind]);
+   result[kind]=base[kind].map(([id,value])=>[id,changes.get(id)??value])
+  }
+  return result
+ }
  async function request(body){
-  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
+  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({protocol:1,identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
   if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sessions unavailable here. Use Share map for text exchange.');
+  const protocol=r.headers.get('x-gridline-protocol');
+  supportsDelta=protocol==='1';
+  if(protocol&&protocol!=='1')throw Object.assign(Error('Incompatible room version. Export pending changes, then reload Gridline.'),{status:426});
   const data=await r.json();
   if(data.error){const e=Error(data.error);e.status=r.status;throw e}
   if(!r.ok&&r.status!==409)throw Error('Connection unavailable');
@@ -299,7 +324,12 @@
    }
    const local=capture(),write=!viewer()&&!equal(local,r.base);
    if(write){checkRoom(local);report('Syncing edits…')}
-   const data=await request({action:write?'write':'read',code:r.code,rev:r.rev,compact:!write,version:write?undefined:r.version,state:write?local:undefined});
+   const delta=write&&supportsDelta?changesBetween(r.base,local):null;
+   const data=await request({action:write?'write':'read',code:r.code,rev:r.rev,compact:!write,version:write?undefined:r.version,...(delta?{delta}:{state:write?local:undefined})});
+   if(data.delta){
+    if(data.rev!==r.rev+1)throw Error('Room revision changed');
+    data.state=expandDelta(r.base,data.delta)
+   }
    if(room!==r)return;
    r.lastSync=Date.now();r.failures=0;$('retrySync').hidden=true;
    if(!data.unchanged){roster(data);r.version=data.version}
@@ -320,6 +350,11 @@
    report(data.denied?'Permission denied · shared scene restored':!equal(capture(),r.base)?'Edits pending':'Synced · '+r.role+' · r'+r.rev)
   }catch(e){
    if(r!==room)return;
+   if(e.status===426){
+    checkpoint();r.stopped=true;r.role='viewer';controls(true);
+    for(const id of ['retrySync','codes','endRoom','moderation','adminBox'])$(id).hidden=true;
+    report(e.message);return
+   }
    if([410,403].includes(e.status)){forget();r.stopped=true;$('retrySync').hidden=$('codes').hidden=$('endRoom').hidden=true;r.role='viewer';controls(true);$('moderation').hidden=$('adminBox').hidden=true;report('Session ended · export or leave')}
    else{
     $('retrySync').hidden=false;

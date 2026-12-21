@@ -6,7 +6,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 const token=n=>randomBytes(n).toString('base64url');
 
 const same=(a,b)=>timingSafeEqual(Buffer.from(a),Buffer.from(b));
-const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'X-Gridline-Protocol':'1','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function presence(room,player,action){
  const now=Date.now(),players=(room.players||[]).filter(p=>now-p.seen<90000);
  const old=players.find(p=>p.id===player?.id);
@@ -21,11 +21,15 @@ function assign(previous,state,owners,actor,restricted){
  const result={};
  for(const kind of ['guns','points']){
   const old=new Map(previous?.[kind]||[]),seen=new Set();
+  // Own-only editors cannot reorder another player's markers.
+  const protectedIds=restricted?[...old.keys()].filter(id=>(owners[kind+':'+id]||'host')!==actor):[];
+  let protectedIndex=0;
   for(const row of state[kind]){
    if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||!/^[a-f0-9-]{36}$/.test(row[0])||!Array.isArray(row[1])||seen.has(row[0]))throw new TypeError('Invalid marker');
    const [id,value]=row,key=kind+':'+id;
    seen.add(id);
    const owner=old.has(id)?owners[key]||'host':actor;
+   if(restricted&&owner!==actor&&protectedIds[protectedIndex++]!==id)return null;
    if(restricted&&owner!==actor&&JSON.stringify(old.get(id))!==JSON.stringify(value))return null;
    result[key]=owner;old.delete(id)
   }
@@ -61,11 +65,16 @@ export async function rooms(req,db,address='unknown'){
   }
   const raw=Buffer.concat(parts,total).toString('utf8');
   const input=JSON.parse(raw);
-  if(!input||typeof input!=='object')return reply({error:'Invalid request'},400);
-  const {action,code,state,rev,identity,name,policy,pass,target,operation}=input;
+  if(!input||typeof input!=='object'||Array.isArray(input))return reply({error:'Invalid request'},400);
+  if(input.protocol!==undefined&&input.protocol!==1)return reply({error:'Incompatible room protocol. Export pending changes, then reload Gridline.'},426);
+  const partial=input.delta!==undefined;
+  if(partial&&(input.protocol!==1||input.action!=='write'||input.state!==undefined))return reply({error:'Invalid partial update'},400);
+  const {action,code,rev,identity,name,policy,pass,target,operation}=input;
   if(!['create','join','leave','read','write','policy','close','rotate','moderate','extend','ping','undo','redo'].includes(action))return reply({error:'Unknown action'},400);
-  if(['create','write'].includes(action)&&!validScene(state))return reply({error:'Invalid snapshot'},400);
+  if(action==='write'&&(!Number.isSafeInteger(rev)||rev<1))return reply({error:'Invalid revision'},400);
+  if(!partial&&['create','write'].includes(action)&&!validScene(input.state))return reply({error:'Invalid snapshot'},400);
   if(action==='create'){
+   const state=input.state;
    if(!accountName(name)||typeof pass!=='string'||pass.length<12||pass.length>128)return reply({error:'Enter a valid username and a 12–128 character player password.'},400);
    if(!await allowCreation(db,address))return reply({error:'Room creation limit reached for this network. Try again in up to 10 minutes. Joining remains available.'},429);
    const id=token(9),keys={host:token(18),editor:token(18),viewer:token(18)};
@@ -81,6 +90,7 @@ export async function rooms(req,db,address='unknown'){
   if(typeof code!=='string'||!/^[\w-]{12}\.[\w-]{24}$/.test(code||''))return reply({error:'Check the room code'},400);
   const [id,key]=code.split('.');
   for(let attempt=0;attempt<4;attempt++){
+   let state=input.state;
    const found=await db.get(id);
    const room=found?.data&&{...found.data};
    if(!room||room.expires<=Date.now()||room.closed)return reply({error:'Room closed or expired'},410);
@@ -178,32 +188,42 @@ export async function rooms(req,db,address='unknown'){
    }
    // Ignore heartbeat timestamps when deciding whether the roster changed.
    if(action==='read'&&input.compact===true){
-    const version=digest(JSON.stringify({...meta,players:players.map(({seen,...p})=>p)})).slice(0,24);
-    meta.version=version
+    meta.version=rosterVersion(meta)
    }
    const snapshot={...meta,role,expires:room.expires,rev:room.rev,state:room.state};
    if(action==='read'){
     if(JSON.stringify(players)!==JSON.stringify(room.players||[])&&!await db.update(id,found.etag,{...room,players,seq})&&attempt<3)continue;
     if(rev===room.rev&&meta.version&&meta.version===input.version)return reply({rev,unchanged:true});
+    if(input.protocol===1&&input.compact===true&&room.lastDelta?.rev===room.rev&&rev===room.rev-1)
+     return reply({...meta,owners:undefined,rev:room.rev,delta:room.lastDelta.changes});
     return reply(rev===room.rev?{...meta,rev:room.rev,role}:snapshot)
    }
    if(role==='viewer'&&action==='write')return reply({...snapshot,denied:true},409);
    if(action!=='write'&&role!=='host')return reply({error:'Permission denied'},403);
    if(!['write','close','policy'].includes(action))return reply({error:'Unknown action'},400);
    if(action==='policy'&&!['open','own','paused'].includes(policy))return reply({error:'Invalid policy'},400);
-   if(action==='write'&&room.state.map!==state.map)return reply({error:'Map mismatch'},400);
+   if(partial&&rev===room.rev){
+    state=applyDelta(room.state,input.delta);
+    if(!state)return reply({error:'Invalid partial update'},400)
+   }
+   if(action==='write'&&state&&room.state.map!==state.map)return reply({error:'Map mismatch'},400);
    if(rev!==room.rev&&action==='write')return reply(snapshot,409);
-   const next={...room,players,seq,rev:room.rev+1};
+   const next={...room,players,seq,rev:room.rev+1,lastDelta:null};
    if(action==='policy'){next.policy=policy;logEvent(next,user,'set editor permissions · '+policy)}
    if(action==='write'){
     const restricted=role==='editor'&&meta.policy==='own';
     if(role==='editor'&&(meta.policy==='paused'||(restricted&&!person)))return reply({...snapshot,denied:true},409);
     next.owners=assign(room.state,state,meta.owners,user.id,restricted);
     if(!next.owners)return reply({...snapshot,denied:true},409);
+    if(partial&&Buffer.byteLength(JSON.stringify(input.delta))<16384)next.lastDelta={rev:next.rev,changes:input.delta};
     next.state=state;remember(room,next,user)
    }
    if(!await db.update(id,found.etag,action==='close'?{closed:true,expires:0,rev:next.rev,seq}:next))continue;
-   return reply({...meta,...collaboration(next,user),policy:next.policy,owners:next.owners,rev:next.rev})
+   const updated={...meta,...collaboration(next,user),policy:next.policy,owners:next.owners};
+   if(input.protocol===1)updated.version=rosterVersion(updated);
+   // Replacement-only deltas keep ownership unchanged at the base revision.
+   if(partial)delete updated.owners;
+   return reply({...updated,rev:next.rev})
   }
   return reply({error:'Concurrent update. Retrying.'},409);
  }catch(e){
@@ -267,4 +287,28 @@ function replay(room,user,redo,restricted){
  const next={...room,journal,state,owners,rev:room.rev+1};
  logEvent(next,user,(redo?'Redid · ':'Undid · ')+entry.label);
  return next
+}
+
+// A delta only replaces existing rows and wind at one exact revision.
+// Structural changes still use the full scene path.
+function applyDelta(base,delta){
+ if(!delta||typeof delta!=='object'||Array.isArray(delta)||!Object.keys(delta).length||
+    Object.keys(delta).some(k=>!['guns','points','wind'].includes(k)))return null;
+ const result={...base};
+ for(const kind of ['guns','points']){
+  if(!(kind in delta))continue;
+  const changes=delta[kind];
+  if(!Array.isArray(changes)||!changes.length||changes.length>base[kind].length)return null;
+  const rows=new Map(base[kind]),seen=new Set();
+  for(const row of changes){
+   if(!Array.isArray(row)||row.length!==2||!rows.has(row[0])||seen.has(row[0]))return null;
+   seen.add(row[0]);rows.set(row[0],row[1])
+  }
+  result[kind]=[...rows]
+ }
+ if('wind' in delta)result.wind=delta.wind;
+ return validScene(result)&&Buffer.byteLength(JSON.stringify(result))<=149000?result:null
+}
+function rosterVersion(meta){
+ return digest(JSON.stringify({...meta,players:meta.players.map(({seen,...p})=>p)})).slice(0,24)
 }
