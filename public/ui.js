@@ -108,6 +108,7 @@ function draw(){
  const rows=targetText(t,i-1,range);
  mapLabels.push({a,b,rows,priority:i===active+1?0:2});
  });
+ globalThis.drawPlayers?.(g,x,y,s);
  axisLabels.unshift(['↑ N   '+step+' m grid',10,10,136]);layoutMap(g,w,h);g.restore()
 }
 let preview=[];
@@ -595,6 +596,10 @@ document.onkeydown=e=>{
  if(e.key==='Escape'&&!$('shade').hidden){$('closeControls').onclick();return}
  if(e.key==='Escape'&&context){closeMenu();return}
  if(e.key==='Escape'&&pendingCopy){cancelCopy();return}
+ if((e.ctrlKey||e.metaKey)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){
+  const key=e.key.toLowerCase();
+  if((key==='z'||key==='y')&&globalThis.roomHistory?.(key==='y'||e.shiftKey)){e.preventDefault();return}
+ }
  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&deletedMarker&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){
   e.preventDefault();undoRemoval();return
  }

@@ -88,3 +88,47 @@ await send({...host,action:'leave'});
 assert.equal((await send({...next,action:'read'})).role,'host');
 assert.deepEqual(data.state,state);
 console.log('Standby, handoff, invite rotation and active sessions passed')
+
+const session=(who,action,extra={},status=200)=>send({...who,action,rev:data.rev,...extra},status);
+const guest=await join('Audience',{code:rotated.codes.viewer});
+const watcher={code:rotated.codes.viewer,identity:guest.identity};
+const writer=editor(returning);
+const start=data.expires;
+await session(writer,'extend',{},403);
+for(let i=0;i<6;i++)await session(next,'extend');
+assert.equal(data.expires,start+12*3600000);
+await session(next,'extend',{},409);
+await session(watcher,'ping',{position:[1,2]},403);
+await session(writer,'ping',{position:[-1,2]},400);
+await session(writer,'ping',{position:[1,2]});
+await session(writer,'ping',{position:[1,2]},429);
+assert.equal((await session(watcher,'read')).pings[0].name,'Bravo');
+data.pings[0].until=0;
+assert.deepEqual((await session(watcher,'read')).pings,[]);
+const change=async(who,k,label)=>{
+ const copy=structuredClone(data.state);copy[k][0][1][2]=label;
+ return session(who,'write',{state:copy})
+};
+await change(writer,'points','New name');
+await change(next,'guns','New gun');
+await session(watcher,'undo',{},403);
+await session(writer,'undo',{rev:1},409);
+const undone=await session(writer,'undo');
+assert.equal(undone.state.points[0][1][2],'First');
+assert.equal(undone.state.guns[0][1][2],'New gun');
+assert.equal(undone.owners['points:'+state.points[0][0]],'host');
+assert(undone.canRedo);
+await session(writer,'redo');
+assert.equal(data.state.points[0][1][2],'New name');
+await change(next,'points','Another player');
+await session(writer,'undo',{},409);
+assert.equal(data.state.points[0][1][2],'Another player');
+await session(next,'policy',{policy:'own'});
+await session(writer,'ping',{position:[1,2]});
+await session(next,'policy',{policy:'paused'});
+await session(writer,'undo',{},403);
+await session(writer,'ping',{position:[1,2]},403);
+const log=await session(watcher,'read');
+assert(log.events.some(e=>e.name==='Bravo'&&e.text.includes('Undid')));
+assert(!log.journal&&log.events.length<=20);
+console.log('Independent undo, redo, conflicts, history, ping validation and extension limits passed')

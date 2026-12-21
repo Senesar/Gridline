@@ -26,6 +26,80 @@
  document.addEventListener('input',e=>{if(e.target?.matches('input,textarea'))lastTyping=Date.now()});
  addEventListener('pagehide',checkpoint);
  const viewer=()=>room?.role==='viewer'||(room?.role==='editor'&&room.policy==='paused');
+ function color(id){
+  let hue=0;
+  for(const c of id)hue=(hue*31+c.charCodeAt(0))%360;
+  return 'hsl('+hue+',85%,72%)'
+ }
+ function countdown(){
+  if(!room)return;
+  const minutes=Math.max(0,Math.ceil((room.expires-Date.now())/60000));
+  $('roomInfo').textContent=M[0]+' · '+room.role+' · '+Math.floor(minutes/60)+'h '+minutes%60+'m left';
+ }
+ function tools(data){
+  const r=room;
+  for(const key of ['expires','canUndo','canRedo','events','owners'])if(data[key]!==undefined)r[key]=data[key];
+  countdown();
+  $('undoMarker').disabled=$('undoRoom').disabled=viewer()||!r.canUndo||r.stopped;
+  $('redoRoom').disabled=viewer()||!r.canRedo||r.stopped;
+  $('activityLog').textContent=(r.events||[]).map(e=>new Date(e.time).toLocaleTimeString()+' · '+e.name+' · '+e.text).join('\n')||'No recent changes';
+  if(data.pings&&!equal(r.pings,data.pings)){
+   r.pings=data.pings;
+   clearTimeout(r.pingTimer);
+   const expire=()=>{
+    if(room!==r)return;
+    const now=Date.now();
+    r.pings=r.pings.filter(p=>p.until>now);
+    draw();
+    if(r.pings.length)r.pingTimer=setTimeout(expire,Math.min(...r.pings.map(p=>p.until))-now+10)
+   };
+   expire()
+  }
+ }
+ globalThis.drawPlayers=(g,x,y,s)=>{
+  if(!room||room.stopped)return;
+  g.save();g.globalAlpha=1;g.shadowBlur=0;
+  for(const [kind,items] of [['guns',guns],['points',targets]])for(const item of items){
+   const id=room.owners?.[kind+':'+item.liveId];
+   if(!id||!valid(item.p))continue;
+   g.fillStyle=color(id);g.strokeStyle='#071418';g.lineWidth=2;
+   g.beginPath();g.arc(x+item.p[0]*s-10,y-item.p[1]*s-10,4,0,Math.PI*2);g.fill();g.stroke()
+  }
+  for(const {id,p,name,until} of room.pings||[]){
+   if(until<=Date.now())continue;
+   const a=x+p[0]*s,b=y-p[1]*s;
+   g.beginPath();g.arc(a,b,17,0,Math.PI*2);
+   g.strokeStyle='#08171b';g.lineWidth=6;g.stroke();
+   g.strokeStyle=color(id);g.lineWidth=3;g.stroke();
+   mapLabels.push({a,b,rows:[['Ping · '+name,color(id)]],priority:1})
+  }
+  g.restore()
+ };
+ async function command(action,position){
+  const r=room;if(!r||r.stopped)return;
+  const history=action==='undo'||action==='redo';
+  if(r.busy||history&&!equal(capture(),r.base)){report('Wait for sync and retry');return}
+  r.busy=true;
+  try{
+   const data=await request({action,code:r.code,rev:r.rev,position});
+   if(room!==r)return;
+   tools(data);
+   if(history&&equal(capture(),r.base)&&!busy()){
+    apply(data.state);r.base=data.state;r.rev=data.rev;draw()
+   }
+   checkpoint();report(({undo:'Edit undone',redo:'Edit restored',extend:'Room extended',ping:'Ping sent'})[action])
+  }catch(e){if(room===r)report(e.message)}
+  finally{r.busy=false;if(room===r)schedule(300)}
+ }
+ globalThis.roomHistory=redo=>{
+  if(!room)return false;
+  if(!viewer()&&!room.stopped&&!drag)command(redo?'redo':'undo');
+  return true
+ };
+ $('undoRoom').onclick=()=>command('undo');
+ $('redoRoom').onclick=()=>command('redo');
+ $('extendRoom').onclick=()=>pageAction('Extend this room?','Add two hours, up to 24 hours total.','Extend',()=>command('extend'));
+ globalThis.roomPing=p=>p?command('ping',p.slice(0,2)):!!room&&!room.stopped&&!viewer();
  function roster(data){
   if(!room)return;
   const changed=room.policy!==data.policy||room.role!==data.role;
@@ -46,7 +120,6 @@
   $('editCode').value=room.codes?.editor||'Replace invitations to issue codes';
   $('viewCode').value=room.codes?.viewer||'Replace invitations to issue codes';
   $('hostCode').value=host?(room.self==='host'?room.code:room.codes?.editor||'Use the current editor invitation'):'';
-  $('roomInfo').textContent=M[0]+' · '+room.role+' · expires '+new Date(room.expires).toLocaleString();
   const members=admin?(room.accounts||[]).filter(a=>a.id!==room.self&&a.role!=='host'&&(host||a.role!=='moderator')):[];
   if(changed||previous!==room.standby||!equal(members,room.members)){
    const selectedId=room.members?.[$('member').selectedIndex]?.id;
@@ -55,11 +128,21 @@
    $('member').selectedIndex=Math.max(0,members.findIndex(a=>a.id===selectedId));$('member').onchange()
   }
   for(const k of ['policy','owners','players','self'])if(data[k]!==undefined)room[k]=data[k];
+  tools(data);
   const people=room.players||[],owners=room.owners||{};
   $('adminBox').hidden=room.role!=='host';
   if(changed)$('roomPolicy').value=room.policy||'open';
   $('policyNote').textContent=({own:'Editors can add markers and edit their own. Host and moderators can change wind.',paused:'Only the host and moderators can edit.',open:'Editors can change all markers and wind.'})[room.policy]||'';
   $('roster').textContent=people.map(p=>p.name+(p.id===room.self?' (you)':'')+' · '+p.role+' · '+Object.values(owners).filter(v=>v===p.id).length+' markers').join('\n');
+  if(document.createElement){
+   $('roster').replaceChildren();
+   for(const p of people){
+    const row=document.createElement('div');
+    row.style.color=color(p.id);
+    row.textContent='● '+p.name+(p.id===room.self?' (you)':'')+' · '+p.role+' · '+Object.values(owners).filter(v=>v===p.id).length+' markers';
+    $('roster').append(row)
+   }
+  }
   function owner(k,item){
    const id=owners[k+':'+item.liveId];
    return people.find(p=>p.id===id)?.name||(id==='host'?'Host':id?'Away':'Pending')
@@ -187,7 +270,7 @@
  globalThis.liveScene=()=>{
   if(!room)return false;
   restrictions();
-  if(viewer())$('undoMarker').disabled=true;
+  $('undoMarker').disabled=viewer()||!room.canUndo||room.stopped;
   $('state').textContent='Session only · personal save protected';
   if(!applying&&!room.stopped){
    checkpoint();
@@ -202,7 +285,7 @@
   const r=room;if(!r||r.busy||r.stopped)return;
   r.busy=true;let delay=cadence(r);
   try{
-   if(r.expires<=Date.now()){forget();r.stopped=true;$('retrySync').hidden=$('codes').hidden=$('endRoom').hidden=true;report('Expired · export or leave');return}
+   countdown();
    if(drag||context||pendingCopy||$('actionPanel').open){
     // Keep the host lease alive during long interactions without sending partial edits.
     if(r.role==='host'&&Date.now()-(r.lastSync||0)>=60000){
@@ -224,7 +307,7 @@
     if(busy()){report('Update waiting');delay=3000;return}
     checkRoom(data.state);
     const merged=viewer()||data.denied?{state:data.state}:reconcile(r.base,capture(),data.state);
-    apply(merged.state);r.base=data.state;r.rev=data.rev;
+    apply(merged.state);r.base=data.state;r.rev=data.rev;draw();
     if(merged.conflicts){message('Concurrent edit · shared value retained');delay=900}
     if(!equal(merged.state,r.base))delay=600
    }else if(write){
@@ -251,6 +334,8 @@
  $('retrySync').onclick=reconnect;
  addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
  function controls(on){
+  $('undoMarker').textContent=on?'Undo my edit':'Undo delete';
+  if(!on||room?.stopped)$('undoMarker').disabled=true;
   $('map').disabled=$('shareIn').disabled=$('clear').disabled=$('demo').disabled=on;
   for(const id of editControls)$(id).disabled=!!on&&viewer();
   $('roomEntry').hidden=on;$('roomActive').hidden=!on;
@@ -287,7 +372,7 @@
    }
    resetMenu();choose(3);room.policy=null;roster(result);
    $('retrySync').hidden=true;
-   $('roomInfo').textContent=M[0]+' · '+room.role+' · expires '+new Date(room.expires).toLocaleString();
+   countdown();draw();
    $('roomCode').value='';forget();checkpoint();
    report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:cadence(room))
   }catch(e){if(resume&&[410,403].includes(e.status))forget();report(e.message)}
@@ -295,7 +380,7 @@
  }
  function leave(){
   const departure=room.stopped?null:request({action:'leave',code:room.code}).catch(()=>{});
-  forget();const personal=room.personal;room=null;clearTimeout(timer);controls(false);
+  clearTimeout(room.pingTimer);forget();const personal=room.personal;room=null;clearTimeout(timer);controls(false);
   for(const k of ['editCode','viewCode','hostCode'])$(k).value='';
   dialog.close();applyShared(personal);network();report('');return departure
  }

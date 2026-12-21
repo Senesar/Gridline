@@ -83,6 +83,20 @@ try{
  b.run("targets[0].name='Bridge';update()");
  await a.p.tick();assert.equal(a.p.delay,2000);await b.p.tick();await b.p.tick();await a.p.tick();await viewer.p.tick();
  for(const {run} of [a,b,viewer]){assert.equal(run('gun().name'),'Oak');assert.equal(run('targets[0].name'),'Bridge')}
+ assert(!a.run("$('undoRoom').disabled"));
+ await a.run("$('undoRoom').onclick()");
+ assert.notEqual(a.run("gun().name"),'Oak');
+ assert.equal(a.run('targets[0].name'),'Bridge');
+ a.run("document.onkeydown({key:'z',ctrlKey:true,shiftKey:true,preventDefault(){}})");
+ for(let attempt=0;attempt<100&&a.run("gun().name")!=='Oak';attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(a.run("gun().name"),'Oak');
+ await a.run('roomPing([30,40])');
+ await viewer.p.tick();
+ assert(viewer.run("mapLabels.some(m=>m.rows[0][0].includes('Ping · Owner'))"));
+ assert(viewer.run("$('activityLog').textContent.includes('Redid')"));
+ await a.run("$('extendRoom').onclick();$('actionForm').onsubmit({preventDefault(){}})");
+ await viewer.p.tick();
+ assert(viewer.run("$('roomInfo').textContent.includes('14h')"));
  viewer.run("targets[0].name='denied';update()");await viewer.p.tick();assert.equal(viewer.run('targets[0].name'),'Bridge');
  b.run("document.activeElement={matches:()=>true}");
  a.run("gun().name='Focused';update()");await a.p.tick();await b.p.tick();

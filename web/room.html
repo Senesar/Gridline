@@ -14,9 +14,12 @@
 </div>
 <div id="roomActive" hidden>
 <p id="roomInfo"></p>
+<button id="undoRoom" disabled>Undo my edit</button> <button id="redoRoom" disabled>Redo my edit</button>
+<details><summary>Recent activity</summary><div id="activityLog" style="white-space:pre-line;max-height:10em;overflow:auto;line-height:1.6"></div></details>
+<small>Right-click the map to ping for 20 seconds. Colored dots identify marker owners.</small>
 <button id="retrySync" hidden>Retry sync</button><p id="standbyNote"></p>
 <div id="adminBox" hidden><label>Editor permissions<select id="roomPolicy"><option value="open">All markers and wind</option><option value="own">Own markers only</option><option value="paused">View only</option></select></label><button id="setPolicy">Apply permissions</button>
-<button id="rotateCodes">Replace invitations</button>
+<button id="extendRoom">Extend 2 hours</button> <button id="rotateCodes">Replace invitations</button>
 <small>Promote a player to moderator to transfer hosting or choose a standby. Standby takes over after 3 minutes without a host check-in or when you leave.</small></div>
 <div id="moderation" hidden>
 <label>Manage player<select id="member"></select></label>

@@ -1,4 +1,4 @@
-# Gridline 0.25 · Arma Reforger
+# Gridline 0.25.1 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -33,9 +33,9 @@ A manual static upload of public alone does not install Functions. For large map
 
 ## Session behavior and limits
 
-Sessions → Create room publishes the current game scene to the configured server. Editor access defaults to full editing. Hosts can restrict it under Sessions. Send viewers the viewer code only. Keep the host recovery code private. Only the host can close a room. Host recovery requires the original host username and room password and reopens host controls, so keep the original invitations as well. Treat room codes like passwords. Accounts last for the room lifetime. Close the room and create a fresh one if a code is exposed.
+Sessions → Create room publishes the current game scene to the configured server. Editor access defaults to full editing. Hosts can restrict it under Sessions. Send viewers the viewer code only. Keep the host recovery code private. Only the host can close a room. Sign-in restores the current account role, including any hosting transfers. Treat room codes like passwords. Accounts last for the room lifetime. Replace exposed invitations and review the player list.
 
-Visible rooms poll every 2 seconds after changes, 5 seconds during normal use and 15 seconds after a minute without changes. Hidden tabs poll every 60 seconds. Offline tabs pause until reconnection. Failed requests back off to 60 seconds. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. The server stores room data for up to 12 hours of access. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
+Visible rooms poll every 2 seconds after changes, 5 seconds during normal use and 15 seconds after a minute without changes. Hidden tabs poll every 60 seconds. Offline tabs pause until reconnection. Failed requests back off to 60 seconds. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. Rooms start with 12 hours of access. Hosts can extend them up to 24 hours total. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
 
 If the service is down, keep using local maps and Share map. With local detail packs installed, Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
 
@@ -99,7 +99,7 @@ Run node tests/stress.mjs for 12 concurrent simulated editors, permission enforc
 
 Start a new room after upgrading. Older rooms cannot be resumed. Export a map block on the old build before switching. Use HTTPS for remote play. A room creator enters a username, a personal player password. Everyone else enters their invitation, username and own player password. Never send your player password with the invitation.
 
-Names are case-insensitive and reserved on first use for this 12-hour room only. Up to 64 names can be claimed. Rejoining needs the same type of invitation. There is no password reset. A fresh login replaces the previous login. Leave signs out. Same-tab recovery stores a bearer token and invitations when enabled. It does not store the player password.
+Names are case-insensitive and reserved on first use for this room only. Up to 64 names can be claimed. Rejoining needs the same type of invitation. There is no password reset. A fresh login replaces the previous login. Leave signs out. Same-tab recovery stores a bearer token and invitations when enabled. It does not store the player password.
 
 Under Sessions select a player, choose an action and confirm. The host can promote editors or demote moderators, lock new registrations and change global editor permissions. Moderators can edit all markers and wind, restrict or restore ordinary editors, disconnect players and block or unblock regular accounts. They cannot act on other moderators or the host. Disconnect allows a new login. Blocking disables the username. Lock registration after the expected players arrive to prevent new claims. Replace compromised invitations and disconnect or block unwanted players.
 
@@ -134,3 +134,11 @@ Only the designated standby can take over automatically, on its next sync after 
 Replace invitations generates fresh editor and viewer codes. Existing sessions stay connected. Old invitations cannot start new sessions. A new host can issue codes this way even if previous codes are unavailable. Block or disconnect unwanted accounts separately.
 
 The map status shows pending changes, synchronization, retry delays and successful revisions. Reconnection retries automatically after temporary failures and when the browser returns online. Retry sync in Sessions bypasses the wait. Expired rooms and revoked sessions require leaving or signing in again. Export unsent edits before leaving.
+
+## 0.25.1 · Shared editing
+
+- Undo my edit and Redo my edit in Sessions operate on your own synchronized changes. Use Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z outside text fields. Edits batched into one sync are undone together. Wait for pending edits to sync first.
+- The server retains up to 24 edit batches per room within 192 KiB. Another player's change to the same marker retires the overlapping batch. Current editing permissions apply. Restores preserve ownership and stop if a marker number is already taken.
+- Recent activity shows up to 20 changes. Colored dots on markers match the roster. The selected marker's owner is also shown by name when active.
+- Right-click the map and choose Ping team. Each player can send one ping every two seconds. Up to 16 appear for 20 seconds each. They arrive on the next sync and stay out of exports. Background tabs can miss them.
+- Sessions shows time remaining. The host can add two hours at a time, up to 24 hours total.

@@ -26,3 +26,8 @@ export function validScene(s){
  }
  return true
 }
+
+export function validPing(name,p){
+ const m=maps.find(row=>row[0]===name);
+ return m&&list(p,2)&&p.every((v,i)=>range(v,0,m[3+i]))
+}

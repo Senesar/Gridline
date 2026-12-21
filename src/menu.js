@@ -25,6 +25,7 @@ function recordRemoval(kind,i){
  message('Deleted '+(kind?pointName(list[i]):gunName(list[i]))+' · Ctrl+Z to undo')
 }
 function undoRemoval(){
+ if(globalThis.roomHistory?.(false))return;
  if(!deletedMarker||drag)return;
  const {kind,i,item,last}=deletedMarker,list=kind?targets:guns;
  if(last&&list.length===1&&!valid(list[0].p)&&!list[0].name&&!list[0].team)list.pop();
@@ -59,6 +60,7 @@ async function copyCall(text){
 function menuAction(action){
  const c=context;if(!c)return;
  const {kind,item,p}=c;closeMenu();
+ if(action==='ping')return globalThis.roomPing?.(p);
  if(action==='copy')return copyCall(callout(c));
  if(action==='center'){center=p.slice(0,2);draw();return}
  if(!item){
@@ -93,6 +95,7 @@ function showMenu(e){
  $('gridTip').hidden=true;
  $('menuHeading').textContent=item?(hit.kind?pointName(item):gunName(item)):'Map position';
  $('menuGrid').textContent=gridRead(p);
+ $('pingHere').hidden=!globalThis.roomPing?.();
  $('markerOps').hidden=!item;$('emptyOps').hidden=!!item;
  const box=$('mapMenu');box.hidden=false;
  box.style.maxHeight=Math.max(90,canvas.clientHeight-12)+'px';

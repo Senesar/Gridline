@@ -68,6 +68,7 @@ button:hover{filter:brightness(1.2)}button:focus-visible,select:focus-visible{ou
 #mapMenu{position:absolute;z-index:24;width:min(232px,95%);padding:8px;overflow:auto;overscroll-behavior:contain;border:1px solid #628780;border-radius:9px;background:#10232afa;box-shadow:0 8px 25px #0006;outline:none}
 #mapMenu strong,#menuGrid{display:block;padding:4px 7px;overflow-wrap:anywhere}
 #menuGrid{color:#a3e4cf;font:13px monospace;border-bottom:1px solid #43575a;margin-bottom:4px}
+#mapMenu button[hidden]{display:none}
 #mapMenu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 9px;font-size:13px}
 #mapMenu button:hover,#mapMenu button:focus-visible{background:#285054}
 #mapMenu [hidden],#mapMenu[hidden],#markerOps[hidden]~#menuDelete{display:none}
@@ -182,12 +183,12 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <section><article id=mapPanel><div class="bar tools"><label>Map<select aria-label=Map id=map></select></label><label>Point<select aria-label="Selected target" id=which></select></label><button id=add>+ Target</button><button id=addEnemy>+ Enemy artillery</button><button id=addFriend>+ Friendly</button><button id=del>Delete point</button><button id=shareMap>Share map</button></div><div class=bar><button id=minus aria-label="Zoom out">−</button><button id=plus aria-label="Zoom in">+</button><button id=sightOpen>Line of sight</button><button id=fit>Fit map</button><span class=grow></span><button id=focus>Find gun</button><button id=focusT>Find point</button><button id=expand>Expand map</button><button id=showCards>Hide cards</button></div>
 <div class=map><canvas id=c title="Right-click or long-press a point or empty map for options"></canvas>
 <div hidden id=mapMenu tabindex="-1" role=group aria-label="Map options">
-<strong id=menuHeading></strong><small id=menuGrid></small>
+<strong id=menuHeading></strong><small id=menuGrid></small><button id=pingHere data-op="ping" hidden>Ping team · 20 s</button>
 <div id=markerOps><button data-op="select">Select</button><button data-op="move">Move to next click</button><button data-op="duplicate">Duplicate…</button><button data-op="name">Rename…</button><button data-op="team">Team / callsign…</button></div>
 <div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong id=terrainWarning>Heightmap unavailable</strong><span id=terrainReason>Enter heights manually. Terrain shading and airburst checks are unavailable.</span><b>Click to dismiss</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
 <div class=bar><button id=pan>Pan</button><button id=origin>Move G1</button><button id=target>Move T1</button><button id=next>Place multiple</button><label><input type=checkbox checked id=bands style="width:auto"> Blocked terrain</label><button id=copyPoint>Copy point</button><button id=undoMarker disabled>Undo delete</button><small id=radioStatus role=status></small><small id=coverage></small></div></article>
 <div class=key>Blue · low &nbsp; / &nbsp; Amber · high &nbsp; / &nbsp; <span style="color:#ddb0ff">Purple · low blocked, high clear</span> / <span style="color:#8deaf0">Teal · low unavailable, high clear</span> / Orange · low early burst, high clear / Red · blocked / Gold · airburst only / Outline · spread &nbsp; / &nbsp; Dot · corrected direction</div><small id=quality></small><p id=notice></p>
-</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 25.0</footer></main>
+</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 25.1</footer></main>
 <dialog id=workspaces aria-labelledby=slotTitle>
 <form method=dialog class=row><h2 id=slotTitle>Local workspaces</h2><span class=grow></span><button>Close</button></form>
 <p>Save this map, markers, settings and view in this browser. Use Share map to transfer a copy or keep a backup.</p>
@@ -240,9 +241,12 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 </div>
 <div id="roomActive" hidden>
 <p id="roomInfo"></p>
+<button id="undoRoom" disabled>Undo my edit</button> <button id="redoRoom" disabled>Redo my edit</button>
+<details><summary>Recent activity</summary><div id="activityLog" style="white-space:pre-line;max-height:10em;overflow:auto;line-height:1.6"></div></details>
+<small>Right-click the map to ping for 20 seconds. Colored dots identify marker owners.</small>
 <button id="retrySync" hidden>Retry sync</button><p id="standbyNote"></p>
 <div id="adminBox" hidden><label>Editor permissions<select id="roomPolicy"><option value="open">All markers and wind</option><option value="own">Own markers only</option><option value="paused">View only</option></select></label><button id="setPolicy">Apply permissions</button>
-<button id="rotateCodes">Replace invitations</button>
+<button id="extendRoom">Extend 2 hours</button> <button id="rotateCodes">Replace invitations</button>
 <small>Promote a player to moderator to transfer hosting or choose a standby. Standby takes over after 3 minutes without a host check-in or when you leave.</small></div>
 <div id="moderation" hidden>
 <label>Manage player<select id="member"></select></label>
