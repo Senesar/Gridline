@@ -12,7 +12,11 @@ async function send(input,status=200){
 const created=await send({action:'create',password:'server-test',name:'Captain',pass,state});
 const host={code:created.codes.host,identity:created.identity};
 const join=(name,extra={},status)=>send({action:'join',name,code:created.codes.editor,pass,...extra},status);
+const initial=await send({...host,action:'read',compact:true,rev:1});
+const small=await send({...host,action:'read',compact:true,rev:1,version:initial.version});
+assert.deepEqual(small,{rev:1,unchanged:true});
 const m=await join('Alice'),b=await join('Bravo'),c=await join('Charlie');
+assert((await send({...host,action:'read',compact:true,rev:1,version:initial.version})).players.length===4);
 assert(!JSON.stringify(data).includes(pass));assert(!JSON.stringify(data).includes(m.identity));assert.notEqual(data.accounts[1].salt,data.accounts[2].salt);
 const editor=r=>({identity:r.identity,code:created.codes.editor});
 const admin=(who,operation,target,status)=>send({...who,action:'moderate',operation,target},status);

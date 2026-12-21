@@ -1,4 +1,4 @@
-# Gridline 0.23 · Arma Reforger
+# Gridline 0.24 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -17,7 +17,7 @@ Install Node.js 22 or later. Extract the project and double-click Preview.cmd. O
 ## Netlify with rooms
 
 1. Put the extracted project in its own Git repository. Keep netlify.toml and package.json at the repository root. Commit public/data, including the optional detail packs if desired. No API keys or room data belong in Git.
-2. Import the repository into Netlify. Use the root as base, python3 build.py as the build command, public as the publish directory, and netlify/functions as the Functions directory. These values are in netlify.toml. Netlify installs the Blobs package from package.json.
+2. Import the repository into Netlify. Use the root as base, python3 build.py --netlify as the build command, dist as the publish directory, and netlify/functions as the Functions directory. These values are in netlify.toml. Netlify installs the Blobs package from package.json.
 3. In site environment variables set GRIDLINE_HOST_KEY to a long random passphrase, available to Functions in production. Do not put it in build.py, the client bundle or public. A missing key disables rooms. Leave it unset for preview contexts unless intentionally testing with separate data.
 4. Deploy. Open the HTTPS URL, inspect the map and create a test room. Verify a second browser can join as viewer and an editor can update a marker. Test Close for everyone. Confirm the scheduled expiry function runs. Limit access and review billing and request limits before inviting a large group.
 
@@ -27,7 +27,7 @@ A manual static upload of public alone does not install Functions. For large map
 
 - **Any static host** can serve public over HTTPS. The calculator and text sharing work independently. Sessions require the room API. No cross-origin API is needed.
 - **Another host with Node 22+** can run the same site and rooms with no npm packages. Use a single persistent process. From the repository root set GRIDLINE_HOST_KEY in your host's secrets, HOST to 0.0.0.0 and PORT to the upstream port. Run node server/local.mjs. Use an HTTPS reverse proxy or a managed HTTPS host. Keep .rooms on a private writable persistent volume. Serve only public. Never expose the project root, logs or .rooms. This implementation is single-instance. For multiple instances implement the atomic storage interface in server/api.mjs with a shared database.
-- **No hosting** is required for Gridline-23.html. Keep it alongside the original Maps and Terrain directories. It does not use the web tile packs or the room API. The separate offline ZIP provides Terrain. The two builds can exchange GL1 text snapshots.
+- **No hosting** is required for Gridline-24.html. Keep it alongside the original Maps and Terrain directories. It does not use the web tile packs or the room API. The separate offline ZIP provides Terrain. The two builds can exchange GL1 text snapshots.
 - Browser storage is specific to an origin. Before switching domains or retiring a provider, export each important map using Share map → Full map. Import into the replacement site. When replacing a fresh workspace, check Replace entire map and review before confirming. If an open room loses its connection, export before leaving or closing the tab. Room codes and live state do not automatically transfer between servers. Start a new room from the imported snapshot.
 - Keep a copy of this release and both map packs outside your hosting provider. A service worker is a convenience for visited areas, not a permanent backup.
 
@@ -35,7 +35,7 @@ A manual static upload of public alone does not install Functions. For large map
 
 Sessions → Create room publishes the current game scene to the configured server. Editor access defaults to full editing. Hosts can restrict it under Sessions. Send viewers the viewer code only. Keep the host recovery code private. Only the host can close a room. Host recovery requires the original host username and room password and reopens host controls, so keep the original invitations as well. Treat room codes like passwords. Accounts last for the room lifetime. Close the room and create a fresh one if a code is exposed.
 
-The browser polls about every four seconds when idle in a visible tab, less frequently in a hidden tab. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. The server stores room data for up to 12 hours of access. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
+Visible rooms poll every 2 seconds after changes, 5 seconds during normal use and 15 seconds after a minute without changes. Hidden tabs poll every 60 seconds. Offline tabs pause until reconnection. Failed requests back off to 60 seconds. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. The server stores room data for up to 12 hours of access. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
 
 If the service is down, keep using local maps and Share map. With local detail packs installed, Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
 
@@ -50,7 +50,7 @@ Use Python 3.10+ and Node 22+. Run from the repository root.
     node tests/netlify.mjs
     python3 tests/assets.py
 
-build.py writes public/index.html, scripts and the service worker. It never changes public/data. The offline option also reconstructs Gridline-23.html. Edit src for shared behavior, web for browser transport and caching, server for the common room API, and netlify/functions for the provider adapter. Bump the asset revision in build.py when changing map data. import_assets.py is for rebuilding base map assets from a combined original 0.15 source and terrain directory only.
+build.py writes public/index.html, scripts and the service worker. It never changes public/data. The offline option also reconstructs Gridline-24.html. Edit src for shared behavior, web for browser transport and caching, server for the common room API, and netlify/functions for the provider adapter. Bump the asset revision in build.py when changing map data. import_assets.py is for rebuilding base map assets from a combined original 0.15 source and terrain directory only.
 
 The tests use simulated browser surfaces, a real local HTTP server and temporary room files. Run a live HTTPS deployment test before treating the Netlify environment as verified.
 
@@ -108,3 +108,11 @@ Under Sessions select a player, choose an action and confirm. The host can promo
 Select a gun and a point and open Line of sight. Optic and point heights are above the terrain at each endpoint. The editable defaults are 1.5 m. The straight profile samples about once per meter, capped at 32,768 intervals. Accuracy depends on the source grid. A missing sample produces an unknown result. This is separate from the projectile model.
 
 The shipped maps have no canopy or building layer. To approximate a stand of trees, click the profile at the desired distance, enter a radius and height, then add the area. A solid circular canopy is tested against the line. Tree areas persist per map in local browser storage and are excluded from shared scenes. No obstruction detected does not guarantee visibility in game.
+
+## Build 24 · Network usage
+
+The Netlify build publishes only the app shell from dist/. The map overviews, grids and PNGs are pinned to a public Gridline commit on raw.githubusercontent.com. Zoom tiles come from a pinned ArmaMapsTiles revision. Keep the repositories public. Update the asset revision in build.py after committing changed data. If GitHub is unreachable, uncached maps can be unavailable. There is no automatic Netlify bandwidth fallback.
+
+The service worker caches successful map responses as the player browses. Browsers may evict cached data. The ordinary python3 build.py target keeps local overview and terrain paths for other hosts. For a fully local server, install both detail packs before building. Close older tabs and reopen after deployment.
+
+Unchanged room reads omit the roster, owners and map state. Changes to roles or the roster still arrive without a map edit. Saved edits are queued promptly. After a successful main-branch test run, the release job publishes the offline ZIP, standalone HTML and checksums at https://github.com/Senesar/Gridline/releases. No downloadable archive is copied into dist/.

@@ -19,7 +19,7 @@ function player(records=new Map()){
  const sessionStorage={getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
  const p=vm.createContext({matchMedia:()=>({matches:true,addEventListener(){}}),URL,sessionStorage,source:html,console,crypto,TextEncoder,TextDecoder,Response,Blob,atob,btoa,AbortSignal,
   fetch:(path,o)=>fetch(new URL(path,url),o),navigator:{onLine:true},addEventListener(){},requestAnimationFrame(){},
-  setTimeout(f,ms){if(ms===4000||ms===650||ms===600||ms===900||ms===6500||ms===1200)p.tick=f;return 1}, clearTimeout(){}});
+  setTimeout(f,ms){if([300,2000,4000,5000,15000,60000,8000,16000,32000].includes(ms)||ms===650||ms===600||ms===900||ms===6500||ms===1200){p.tick=f;p.delay=ms}return 1}, clearTimeout(){}});
  const run=s=>vm.runInContext(s,p);
  run(mock+';document.addEventListener=()=>{};');
  scripts.forEach(run);
@@ -55,6 +55,15 @@ try{
  assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
  await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('roomPassword').value='test-only-passphrase';$('createRoom').onclick()");
  assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
+ assert.equal(a.p.delay,5000);
+ a.run('document.hidden=true');await a.p.tick();assert.equal(a.p.delay,60000);
+ a.run('document.hidden=false');
+ const realFetch=a.p.fetch;
+ a.p.fetch=async()=>{throw Error('offline')};
+ for(const delay of [2000,4000,8000,16000,32000,60000,60000]){await a.p.tick();assert.equal(a.p.delay,delay)}
+ a.p.fetch=realFetch;await a.p.tick();assert.equal(a.p.delay,5000);
+ a.run('globalThis.clock=Date.now;Date.now=()=>clock()+90000');await a.p.tick();assert.equal(a.p.delay,15000);
+ a.run('Date.now=clock');
  const edit=a.run("$('editCode').value"),view=a.run("$('viewCode').value");
  assert(edit&&view);
  for(const [who,key] of [[b,edit],[viewer,view]])await who.run("$('playerName').value='"+(who===b?'User':'Observer')+"';$('playerPass').value='room-test-password';$('roomCode').value='"+key+"';$('joinRoom').onclick()");
@@ -68,7 +77,7 @@ try{
  await b.p.tick();assert.equal(b.run("$('roomOpen').textContent"),'Room · editor');
  a.run("gun().name='Oak';update()");
  b.run("targets[0].name='Bridge';update()");
- await a.p.tick();await b.p.tick();await b.p.tick();await a.p.tick();await viewer.p.tick();
+ await a.p.tick();assert.equal(a.p.delay,2000);await b.p.tick();await b.p.tick();await a.p.tick();await viewer.p.tick();
  for(const {run} of [a,b,viewer]){assert.equal(run('gun().name'),'Oak');assert.equal(run('targets[0].name'),'Bridge')}
  viewer.run("targets[0].name='denied';update()");await viewer.p.tick();assert.equal(viewer.run('targets[0].name'),'Bridge');
  b.run("document.activeElement={matches:()=>true}");

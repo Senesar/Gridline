@@ -117,7 +117,8 @@ function loadPreview(){
  let w=M[3],h=M[4];while(Math.max(w,h)>1024){w=Math.ceil(w/2);h=Math.ceil(h/2)}
  for(let x=0;x<w;x+=256)for(let y=0;y<h;y+=256){
   const img=new Image();img.onload=()=>{if(M===maps[i])scheduleDraw()};
-  img.src=hosted?'data/preview/'+i+'/'+x/256+'-'+y/256+'.jpg':'data:image/jpeg;base64,'+tiles[i+'-2-'+x/256+'-'+y/256];
+  if(hosted?.assetRoot){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer'}
+  img.src=hosted?(hosted.assetRoot||'')+'data/preview/'+i+'/'+x/256+'-'+y/256+'.jpg':'data:image/jpeg;base64,'+tiles[i+'-2-'+x/256+'-'+y/256];
   preview.push([img,x/w,y/h,Math.min(256,w-x)/w,Math.min(256,h-y)/h]);
  }
  $('expected').textContent=M[2].split('/').pop().toLowerCase()+' · '+M[7]+' × '+M[8];

@@ -18,3 +18,28 @@ jobs:
       - run: node tests/netlify.mjs
       - run: node tests/smoke15.js
       - run: node tests/check15.cjs
+      - run: python3 build.py --netlify
+      - run: node tests/delivery.mjs
+  offline-release:
+    needs: regression
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish offline files once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version="v$(node -p "require('./package.json').version")"
+          if gh release view "$version" >/dev/null 2>&1; then exit 0; fi
+          python3 build.py --offline
+          python3 package_offline.py
+          sha256sum Gridline-24.html Gridline-24-Offline.zip > SHA256SUMS
+          gh release create "$version" Gridline-24.html Gridline-24-Offline.zip SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Gridline $version" \
+            --notes "Extract the offline ZIP for the overview maps and terrain. Keep an existing Maps directory beside the HTML for local high-resolution imagery. Multiplayer requires the hosted version."

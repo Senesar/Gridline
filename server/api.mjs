@@ -94,10 +94,16 @@ export async function rooms(req,db,secret){
     if(!await db.update(id,found.etag,{...room,accounts,players,locked,seq}))continue;
     return reply({...meta,players,accounts:accounts.map(publicAccount),locked:!!locked})
    }
+   // Ignore heartbeat timestamps when deciding whether the roster changed.
+   if(action==='read'&&input.compact===true){
+    const version=digest(JSON.stringify({...meta,players:players.map(({seen,...p})=>p)})).slice(0,24);
+    meta.version=version
+   }
    const snapshot={...meta,role,expires:room.expires,rev:room.rev,state:room.state};
    if(action==='read'){
     if(JSON.stringify(players)!==JSON.stringify(room.players||[])&&!await db.update(id,found.etag,{...room,players,seq})&&attempt<3)continue;
-    return reply(action==='leave'||rev===room.rev?{...meta,rev:room.rev,role}:snapshot)
+    if(rev===room.rev&&meta.version&&meta.version===input.version)return reply({rev,unchanged:true});
+    return reply(rev===room.rev?{...meta,rev:room.rev,role}:snapshot)
    }
    if(role==='viewer'&&action==='write')return reply({...snapshot,denied:true},409);
    if(action!=='write'&&role!=='host')return reply({error:'Permission denied'},403);

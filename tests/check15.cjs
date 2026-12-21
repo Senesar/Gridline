@@ -19,7 +19,7 @@ const run=new Function('item','w',code+`
  assert(cell(300,limits)===1);
  assert(cell(10000,limits)===0);
  assert(item.r===0);
- console.log('Gridline 23 terrain checks passed');
+ console.log('Gridline 24 terrain checks passed');
 `);
 run(item,w)
 const both=require('../src/catalog.json')[0].find(v=>v.arc==='Both');

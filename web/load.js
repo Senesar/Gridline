@@ -20,10 +20,13 @@ async function webTile(img,id,z,x,y){
   img.src=url
  }catch{scheduleDraw()}
 }
+function mapFetch(path){
+ return fetch((hosted.assetRoot||'')+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'force-cache'})
+}
 async function webTerrain(id,stamp){
  if(!hosted.heights.includes(id))return;
  try{
-  const response=await fetch('data/height/'+id+'.png');
+  const response=await mapFetch('data/height/'+id+'.png');
   if(!response.ok)throw Error();
   const file=new File([await response.blob()],maps[id][2].split('/').pop(),{type:'image/png'});
   if(epoch===stamp&&!imports.heightfile&&!$('manual').checked)await loadImage({id:'heightfile',files:[file],local:true},true)

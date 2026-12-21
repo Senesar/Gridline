@@ -13,7 +13,23 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('fetch',e=>{
  const req=e.request,u=new URL(req.url);
- if(req.method!=='GET'||!u.href.startsWith(base.href)||u.search)return;
+ if(req.method!=='GET'||u.search)return;
+ if(ROOTS.some(root=>u.href.startsWith(root))&&/\.(jpg|png|bin)$/.test(u.pathname)){
+  e.respondWith((async()=>{
+   let cache;
+   try{
+    cache=await caches.open(dataName);
+    const hit=await cache.match(req);
+    if(hit)return hit
+   }catch{}
+   const res=await fetch(req);
+   if(cache&&res.ok&&res.type==='cors'&&!res.headers.get('content-type')?.includes('text/html')){
+    try{await cache.put(req,res.clone())}catch{}
+   }
+   return res
+  })());return
+ }
+ if(!u.href.startsWith(base.href))return;
  const path=u.href.slice(base.href.length)||'index.html';
  if(!SHELL.includes(path)&&!path.startsWith('data/'))return;
  e.respondWith((async()=>{

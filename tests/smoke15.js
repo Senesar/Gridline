@@ -1,6 +1,6 @@
 class Image{}
 const savedScenes=new Map(),localStorage={setItem:(k,v)=>savedScenes.set(k,v),getItem:k=>savedScenes.get(k)||null};
-const fs=require('fs'),assert=require('assert'),source=fs.readFileSync('Gridline-23.html','utf8'),elements={};
+const fs=require('fs'),assert=require('assert'),source=fs.readFileSync('Gridline-24.html','utf8'),elements={};
 class Element {
  constructor(id){this.style={};this.textContent=id=='pack'?'null':'';this.value=["wind","direction"].includes(id)?"0":"";this.checked=["circles","burst","spread","card","windOn"].includes(id);this.selectedIndex=0;this.clientWidth=800;this.clientHeight=480;this.classList={toggle(){}}}
  get valueAsNumber(){return this.value===''?NaN:+this.value}
@@ -238,5 +238,5 @@ spreadLayer(windSpy,0,0,1);assert.equal(dots,1);
  canvas.clientWidth+=5;draw();assert.equal(resets,1);
  delete globalThis.requestAnimationFrame;
 }
-console.log('Gridline 23 interactions and canvas reuse passed');
+console.log('Gridline 24 interactions and canvas reuse passed');
 `)

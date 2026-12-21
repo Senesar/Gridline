@@ -1,4 +1,4 @@
-const BUILD="42b2a6e88716ae91",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js"];
+const BUILD="fa91972747e80aa1",SHELL=["index.html", "catalog.js", "load.js", "engine.js", "assets.js", "overlays.js", "scene.js", "coverage.js", "menu.js", "ui.js", "share.js", "sight.js", "sync.js", "rooms.js"],ROOTS=["https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/d4a6c30469b308b5be6e9bfff8dc2fdc804ca28f/"];
 const base=new URL('./',self.location.href),prefix='gridline-'+base.pathname+'|',cacheName=prefix+BUILD,dataName=prefix+'data-v1';
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -14,7 +14,23 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('fetch',e=>{
  const req=e.request,u=new URL(req.url);
- if(req.method!=='GET'||!u.href.startsWith(base.href)||u.search)return;
+ if(req.method!=='GET'||u.search)return;
+ if(ROOTS.some(root=>u.href.startsWith(root))&&/\.(jpg|png|bin)$/.test(u.pathname)){
+  e.respondWith((async()=>{
+   let cache;
+   try{
+    cache=await caches.open(dataName);
+    const hit=await cache.match(req);
+    if(hit)return hit
+   }catch{}
+   const res=await fetch(req);
+   if(cache&&res.ok&&res.type==='cors'&&!res.headers.get('content-type')?.includes('text/html')){
+    try{await cache.put(req,res.clone())}catch{}
+   }
+   return res
+  })());return
+ }
+ if(!u.href.startsWith(base.href))return;
  const path=u.href.slice(base.href.length)||'index.html';
  if(!SHELL.includes(path)&&!path.startsWith('data/'))return;
  e.respondWith((async()=>{

@@ -151,8 +151,13 @@
   if(!r.ok&&r.status!==409)throw Error('Connection unavailable');
   return data
  }
- function schedule(ms=4000){
-  clearTimeout(timer);if(room&&!room.stopped)timer=setTimeout(tick,ms)
+ function cadence(r){
+  if(document.hidden)return 60000;
+  const age=Date.now()-r.activity;
+  return age<10000?2000:age<60000?5000:15000
+ }
+ function schedule(ms=5000){
+  clearTimeout(timer);if(room&&!room.stopped&&navigator.onLine!==false)timer=setTimeout(tick,ms)
  }
  globalThis.liveScene=()=>{
   if(!room)return false;
@@ -161,22 +166,26 @@
   $('state').textContent='Session only · personal save protected';
   if(!applying&&!room.stopped){
    checkpoint();
-   if(!room.busy)schedule(650)
+   if(!room.busy&&!room.failures&&!viewer()){
+    try{if(!equal(capture(),room.base))schedule(650)}catch{}
+   }
   }
   return true
  };
  function busy(){return drag||context||pendingCopy||$('actionPanel').open||$('shareDialog').open||Date.now()-lastTyping<900}
  async function tick(){
   const r=room;if(!r||r.busy||r.stopped)return;
-  r.busy=true;let delay=document.hidden?15000:4000;
+  r.busy=true;let delay=cadence(r);
   try{
    if(r.expires<=Date.now()){forget();r.stopped=true;report('Expired · export or leave');return}
    if(drag||context||pendingCopy||$('actionPanel').open){delay=1200;return}
    const local=capture(),write=!viewer()&&!equal(local,r.base);
    if(write)checkRoom(local);
-   const data=await request({action:write?'write':'read',code:r.code,rev:r.rev,state:write?local:undefined});
+   const data=await request({action:write?'write':'read',code:r.code,rev:r.rev,compact:!write,version:write?undefined:r.version,state:write?local:undefined});
    if(room!==r)return;
-   roster(data);
+   r.failures=0;
+   if(!data.unchanged){roster(data);r.version=data.version}
+   if(write||data.state){r.activity=Date.now();delay=cadence(r)}
    if(data.state){
     if(busy()){delay=3000;return}
     checkRoom(data.state);
@@ -193,7 +202,11 @@
   }catch(e){
    if(r!==room)return;
    if([410,403].includes(e.status)){forget();r.stopped=true;r.role='viewer';controls(true);$('moderation').hidden=$('adminBox').hidden=true;report('Session ended · export or leave')}
-   else{report('Not synced · retrying');delay=6500}
+   else{
+    r.failures=Math.min(6,(r.failures||0)+1);
+    delay=Math.min(60000,2000*2**(r.failures-1));
+    report('Not synced · retrying in '+delay/1000+' s')
+   }
   }finally{r.busy=false;if(room===r)schedule(delay)}
  }
  function controls(on){
@@ -220,7 +233,7 @@
    const restored=resume&&result.role!=='viewer'?reconcile(resume.base,resume.local,base):{state:base,conflicts:0};
    checkRoom(restored.state);
    const codes=result.codes||resume?.codes;
-   room={identity,name,personal,base,codes,code:create?result.codes.host:code,rev:result.rev,role:create?'host':result.role,expires:result.expires};
+   room={activity:Date.now()-10000,identity,name,personal,base,codes,code:create?result.codes.host:code,rev:result.rev,role:create?'host':result.role,expires:result.expires};
    previousImport=null;controls(true);
    if(!create)apply(restored.state,true);
    if(resume){
@@ -238,7 +251,7 @@
    }
    $('roomInfo').textContent=M[0]+' · '+room.role+' · expires '+new Date(room.expires).toLocaleString();
    $('roomCode').value='';forget();checkpoint();
-   report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:4000)
+   report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:cadence(room))
   }catch(e){if(resume&&[410,403].includes(e.status))forget();report(e.message)}
   finally{if(room)$('playerPass').value=$('roomPassword').value='';$('joinRoom').disabled=$('createRoom').disabled=false}
  }
@@ -269,7 +282,7 @@
  for(const id of ['editCode','viewCode','hostCode'])$(id).onclick=e=>e.target.select();
  network();
  addEventListener('online',()=>{packets.clear();detailCache.clear();folders.clear();network();loadPreview();if(!heights&&!$('manual').checked){useBuiltIn();loadInstalledTerrain()}draw();schedule(300)});
- addEventListener('offline',()=>room?report('Not synced · offline'):network());
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(300)});
+ addEventListener('offline',()=>{clearTimeout(timer);if(room)report('Not synced · offline');else network()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(300);else if(room&&!room.busy&&!room.failures){try{if(equal(capture(),room.base))schedule(60000)}catch{}}});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{if(!room)badge.textContent='Web · cache unavailable'});
 })();

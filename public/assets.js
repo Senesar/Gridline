@@ -57,7 +57,7 @@ function detail(g,x,y,width,height,w,h,d){
   let img=detailCache.get(url);
   if(!img){
    img=new Image();img.onload=img.onerror=scheduleDraw;if(hosted&&!hosted.tileRoot)webTile(img,maps.indexOf(M),z,i,j);
-   else{if(hosted){img.referrerPolicy='no-referrer';img.decoding='async'}img.src=url}
+   else{if(hosted){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.decoding='async'}img.src=url}
   }else detailCache.delete(url);
   detailCache.set(url,img);
   if(!img.complete){pending++;continue}
@@ -73,7 +73,7 @@ async function unpackTerrain(id){
  const [n,step,lo,hi,encoded]=terrainData[id];
  let input;
  if(hosted){
-  const response=await fetch('data/grid/'+id+'.bin');
+  const response=await mapFetch('data/grid/'+id+'.bin');
   if(!response.ok)throw Error('Missing terrain');
   input=response.body
  }else{
