@@ -163,6 +163,26 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 #sightDialog label{flex:1;min-width:110px}#sightDialog input,#rooms select{width:100%}
 #sightPlot{width:100%;background:#09161d;border-radius:6px;cursor:crosshair}
 #sightNote{color:#a9f3de;font-weight:600}#sightDialog small{display:block;line-height:1.5;color:#bed4d4}
+#markerList{background:#112328;color:#edfafa;border:1px solid #4d7574;border-radius:12px;width:min(490px,96vw);padding:16px;max-height:92dvh;overflow:auto}
+#markerList h2{margin:0;font-size:19px}
+#markerList .row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+#markerList label{flex:1;min-width:0}
+#markerList select,#markerFilter{width:100%;min-height:40px}
+#markerFilter{font-size:16px;margin:0 0 10px}
+#markerRows{max-height:48dvh;overflow:auto;overscroll-behavior:contain;margin-top:8px}
+#markerRows button{display:grid;gap:3px;width:100%;text-align:left;overflow-wrap:anywhere;margin:0 0 4px;padding:9px 12px;min-height:46px}
+#markerRows small,#markerCount{color:#b8d5db}
+#markerRows button[aria-current=true]{border-left:4px solid #9be9ce;background:#20433f}
+@media(pointer:coarse),(max-width:850px){
+ #mapPanel .bar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;gap:6px}
+ #mapPanel .bar>*{flex:0 0 auto;white-space:nowrap}
+ #mapPanel .tools label{width:clamp(110px,25vw,180px)}
+ #mapPanel button,#mapPanel select,#sidebar button,#sidebar select,#mapMenu button{min-height:44px}
+ #sidebar input:not([type=checkbox]){min-height:42px;font-size:16px}
+ #sidebar input[type=checkbox]{width:20px!important;height:20px}
+ #layout article:not(.expanded){min-height:420px}
+}
+@media(max-width:620px){header{justify-content:flex-start;overflow:auto;flex-wrap:nowrap}header button{flex:none;min-height:40px}}
 </style>
 <header><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>● Offline</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=help>Guide</button></header>
 <main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
@@ -180,7 +200,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <label class=btn>Elevation PNG<input hidden id=heightfile type=file accept="image/png"></label>
 <label class=btn>Bulk elevation PNGs<input hidden type=file multiple accept="image/png" id=bulk></label><p id=loaded></p><p id=files></p><button id=remove>Remove files</button> <button id=save disabled>Save HTML</button></details>
 </aside>
-<section><article id=mapPanel><div class="bar tools"><label>Map<select aria-label=Map id=map></select></label><label>Point<select aria-label="Selected target" id=which></select></label><button id=add>+ Target</button><button id=addEnemy>+ Enemy artillery</button><button id=addFriend>+ Friendly</button><button id=del>Delete point</button><button id=shareMap>Share map</button></div><div class=bar><button id=minus aria-label="Zoom out">−</button><button id=plus aria-label="Zoom in">+</button><button id=sightOpen>Line of sight</button><button id=fit>Fit map</button><span class=grow></span><button id=focus>Find gun</button><button id=focusT>Find point</button><button id=expand>Expand map</button><button id=showCards>Hide cards</button></div>
+<section><article id=mapPanel><div class="bar tools"><label>Map<select aria-label=Map id=map></select></label><label>Point<select aria-label="Selected target" id=which></select></label><button id=add>+ Target</button><button id=addEnemy>+ Enemy artillery</button><button id=addFriend>+ Friendly</button><button id=del>Delete point</button><button id=shareMap>Share map</button></div><div class=bar><button id=findMarkers>Markers</button><button id=minus aria-label="Zoom out">−</button><button id=plus aria-label="Zoom in">+</button><button id=sightOpen>Line of sight</button><button id=fit>Fit map</button><span class=grow></span><button id=focus>Find gun</button><button id=focusT>Find point</button><button id=expand>Expand map</button><button id=showCards>Hide cards</button></div>
 <div class=map><canvas id=c title="Right-click or long-press a point or empty map for options"></canvas>
 <div hidden id=mapMenu tabindex="-1" role=group aria-label="Map options">
 <strong id=menuHeading></strong><small id=menuGrid></small><button id=pingHere data-op="ping" hidden>Ping team · 20 s</button>
@@ -188,7 +208,15 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong id=terrainWarning>Heightmap unavailable</strong><span id=terrainReason>Enter heights manually. Terrain shading and airburst checks are unavailable.</span><b>Click to dismiss</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
 <div class=bar><button id=pan>Pan</button><button id=origin>Move G1</button><button id=target>Move T1</button><button id=next>Place multiple</button><label><input type=checkbox checked id=bands style="width:auto"> Blocked terrain</label><button id=copyPoint>Copy point</button><button id=undoMarker disabled>Undo delete</button><small id=radioStatus role=status></small><small id=coverage></small></div></article>
 <div class=key>Blue · low &nbsp; / &nbsp; Amber · high &nbsp; / &nbsp; <span style="color:#ddb0ff">Purple · low blocked, high clear</span> / <span style="color:#8deaf0">Teal · low unavailable, high clear</span> / Orange · low early burst, high clear / Red · blocked / Gold · airburst only / Outline · spread &nbsp; / &nbsp; Dot · corrected direction</div><small id=quality></small><p id=notice></p>
-</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 25.1</footer></main>
+</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 26.0</footer></main>
+<dialog id=markerList aria-labelledby=markerTitle>
+<form method=dialog class=row><h2 id=markerTitle>Markers</h2><span class=grow></span><button>Close</button></form>
+<input id=markerFilter type=search autocomplete=off placeholder="Search ID, name, team or type" aria-label="Search markers">
+<div class=row><label>Show<select id=markerKind><option>All markers</option><option>Guns</option><option>Points</option><option>Friendly</option></select></label>
+<label>Map labels<select id=labelMode><option>Automatic</option><option>Large text</option><option>Selected only</option></select></label></div>
+<small id=markerCount role=status></small>
+<div id=markerRows></div>
+</dialog>
 <dialog id=workspaces aria-labelledby=slotTitle>
 <form method=dialog class=row><h2 id=slotTitle>Local workspaces</h2><span class=grow></span><button>Close</button></form>
 <p>Save this map, markers, settings and view in this browser. Use Share map to transfer a copy or keep a backup.</p>
@@ -232,7 +260,9 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <li>Use <strong>Move G</strong> to place the gun. Pick <strong>+ Target</strong> and click the map.</li>
 <li>Select a point at the top of the cards. Click a gun card to switch guns.</li></ol>
 <details open><summary>Controls and workspaces</summary><ul><li>Use Controls to hide or show the sidebar. On tablets, tap Back to map or outside the drawer to close it.</li><li>Open Workspaces, enter a name and save a snapshot. Select a saved name to open, rename or delete it.</li><li>Export a backup with Share map before changing devices or upgrading the offline file.</li></ul></details><details open><summary>Map controls</summary>
-<ul><li>Drag a marker to move it. Drag empty space to pan. Scroll to zoom.</li>
+<ul><li>Drag a marker to move it. Drag empty space to pan. Scroll or pinch to zoom. Swipe the toolbar sideways for more controls.</li>
+<li>Open <strong>Markers</strong> to search by ID, name, team, grid or type. Press Enter to locate the first match.</li>
+<li>Choose <strong>Large text</strong> or <strong>Selected only</strong> under Markers. If only a short ID fits, zoom in or hide cards.</li>
 <li>Right-click or long-press for duplicate, rename, team, copy or delete.</li>
 <li><kbd>Esc</kbd> cancels placement. <kbd>Ctrl+Z</kbd> restores the last deletion.</li>
 <li><strong>Find point</strong> centers the selection. <strong>Place multiple</strong> keeps adding points.</li>

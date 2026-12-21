@@ -280,7 +280,7 @@
   }
   return true
  };
- function busy(){return drag||context||pendingCopy||$('actionPanel').open||$('shareDialog').open||Date.now()-lastTyping<900}
+ function busy(){return $('markerList').open||drag||context||pendingCopy||$('actionPanel').open||$('shareDialog').open||Date.now()-lastTyping<900}
  async function tick(){
   const r=room;if(!r||r.busy||r.stopped)return;
   r.busy=true;let delay=cadence(r);

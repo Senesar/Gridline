@@ -44,6 +44,46 @@ try{
  await call({action:'close',code:codes.host,identity});
  await call({action:'read',code:codes.viewer},410);
  assert.equal((await fetch(url+'server/api.mjs')).status,404);
+ const ui=player();
+ ui.run(`{
+  document.createElement=()=>new Element();
+  Element.prototype.append=function(child){(this.children??=[]).push(child)};
+  $('markerRows').replaceChildren=function(){this.children=[]};
+  targets[0].name='West Ridge';targets[0].team='Alpha';
+  $('findMarkers').onclick();
+  $('markerFilter').value='alpha RIDGE t1';$('markerFilter').oninput();
+ }`);
+ assert.equal(ui.run("$('markerRows').children.length"),1);
+ ui.run("$('markerRows').children[0].onclick()");
+ assert(ui.run("!$('markerList').open && zoom>=4 && center[0]===targets[0].p[0]"));
+ assert(ui.run("$('markerKind').selectedIndex=1; $('markerFilter').value='G1';markerMatches().length===1"));
+ assert(ui.run("$('markerKind').selectedIndex=3;markerMatches().length===0"));
+ ui.run(`{
+  $('labelMode').selectedIndex=1;$('labelMode').onchange();
+  $('cards').hidden=true;$('bands').checked=false;rememberDisplay();
+  $('cards').hidden=false;$('bands').checked=true;$('labelMode').selectedIndex=0;restoreDisplay();
+ }`);
+ assert(ui.run("$('cards').hidden&&!$('bands').checked&&$('labelMode').selectedIndex===1"));
+ assert(ui.run(`(()=>{
+  demo();choose(2);
+  const before=JSON.stringify([point(0),point(1),targets.length]),v=view(),start=zoom;
+  const event=(id,dx)=>({offsetX:v.x+gun().p[0]*v.s+dx,offsetY:v.y-gun().p[1]*v.s,pointerType:'touch',pointerId:id,isPrimary:id===1,button:0});
+  canvas.onpointerdown(event(1,0));canvas.onpointerdown(event(2,40));
+  canvas.onpointermove(event(2,100));canvas.onpointerup(event(2,100));canvas.onpointerup(event(1,0));
+  return zoom>start&&!drag&&!pinch&&!fingers.size&&JSON.stringify([point(0),point(1),targets.length])===before
+ })()`));
+ assert(ui.run(`(()=>{
+  axisLabels=[];
+  mapLabels=Array.from({length:32},(_,i)=>({a:140+i,b:140,priority:i?2:0,rows:[['T'+i+' · '+('W'.repeat(40)),'white']]}));
+  for(const [w,h] of [[360,320],[820,620],[1024,520],[1440,710]]){
+   $('labelMode').selectedIndex=1;layoutMap(ctx,w,h);
+   if(labelRects.length<34||!labelRects.slice(32).every((r,i)=>fitsLabel(r,labelRects.slice(0,32+i),w,h)))return false;
+   $('labelMode').selectedIndex=2;layoutMap(ctx,w,h);
+   if(labelRects.length!==33)return false
+  }
+  return true
+ })()`));
+ console.log('Marker search, preferences, two-finger zoom and four crowded canvas sizes passed');
  const a=player(),b=player(),viewer=player();
  if(a.run('hosted.tileRoot')){
   assert(!html.includes('id=cacheOpen')&&!html.includes('id="cacheSave"')&&!files.includes('storage.js'));

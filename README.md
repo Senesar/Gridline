@@ -1,4 +1,4 @@
-# Gridline 0.25.1 · Arma Reforger
+# Gridline 0.26 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -142,3 +142,11 @@ The map status shows pending changes, synchronization, retry delays and successf
 - Recent activity shows up to 20 changes. Colored dots on markers match the roster. The selected marker's owner is also shown by name when active.
 - Right-click the map and choose Ping team. Each player can send one ping every two seconds. Up to 16 appear for 20 seconds each. They arrive on the next sync and stay out of exports. Background tabs can miss them.
 - Sessions shows time remaining. The host can add two hours at a time, up to 24 hours total.
+
+## 0.26 · Map controls
+
+Open Markers to filter guns, points and friendlies. Words match across ID, name, team, grid and type. Select a result or press Enter to center a placed marker. Unplaced entries remain selectable.
+
+Automatic labels use short IDs when names cannot fit. Large text increases font size. Selected only keeps the active point, selected gun and team pings. Browser preferences remember label mode, card visibility and terrain shading. Explicit workspace views still apply when opened.
+
+Pinch to zoom and pan with two fingers. A second contact cancels a pending marker drag or long press. Swipe narrow toolbars horizontally to reach more actions.

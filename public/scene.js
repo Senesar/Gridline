@@ -181,28 +181,45 @@ function roomFor(a,b,width,height,used,w,h,reach){
 }
 function layoutMap(g,w,h){
  const used=labelRects=[];
- for(const id of ['cards','mapStatus']){
+ for(const id of ['cards','mapStatus','mapMenu']){
   const el=$(id);
   if(!el.hidden&&el.offsetWidth&&el.offsetHeight)used.push({x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight})
  }
  const list=mapLabels.filter(m=>m.a>=0&&m.a<=w&&m.b>=0&&m.b<=h).sort((a,b)=>a.priority-b.priority);
  for(const m of list)used.push({x:m.a-13,y:m.b-13,w:26,h:26});
  g.save();g.globalAlpha=1;g.shadowBlur=0;g.font='bold 12px monospace';
+ const mode=$('labelMode').selectedIndex,boxes=[];
  for(const {a,b,rows,priority} of list){
+  if(mode===2&&priority>1)continue;
   const detail=priority===0&&rows.length>1;
-  const stride=detail?20:18;
-  g.font=detail?'bold 14px Consolas, monospace':'bold 13px Consolas, monospace';
-  const measure=str=>g.measureText?.(str)?.width||str.length*(detail?8.5:8);
-  const width=Math.min(w-10,Math.ceil(Math.max(...rows.map(([str])=>measure(str))))+22),height=rows.length*stride+10;
-  const r=roomFor(a,b,width,height,used,w,h,priority===0?h:96);
-  if(!r)continue;
-  used.push(r);
-  const px=Math.max(r.x,Math.min(a,r.x+r.w)),py=Math.max(r.y,Math.min(b,r.y+r.h));
-  const color=rows[0][1];
-  g.strokeStyle=color;g.lineWidth=1;g.beginPath();g.moveTo(a,b);g.lineTo(px,py);g.stroke();
-  g.fillStyle=detail?'#102a35dc':'#112f38cc';g.fillRect(r.x,r.y,width,height);g.fillStyle=color;g.fillRect(r.x,r.y,3,height);
+  const size=(detail?14:13)+(mode===1?2:0),stride=size+6;
+  const font='bold '+size+'px Consolas, monospace';
+  g.font=font;
+  const measure=str=>g.measureText?.(str)?.width||str.length*size*.61;
+  const title=rows[0][0],short=title.split(' · ')[0];
+  const variants=[rows];
+  if(short!==title)variants.push([[short,rows[0][1]],...rows.slice(1)]);
+  if(detail)variants.push([[short+' …',rows[0][1]]]);
+  for(const lines of variants){
+   const width=Math.ceil(Math.max(...lines.map(([str])=>measure(str))))+22,height=lines.length*stride+10;
+   if(width>w-6||height>h-6)continue;
+   const r=roomFor(a,b,width,height,used,w,h,priority===0?h:priority===1?156:96);
+   if(!r)continue;
+   used.push(r);
+   const px=Math.max(r.x,Math.min(a,r.x+width)),py=Math.max(r.y,Math.min(b,r.y+height));
+   const color=lines[0][1];
+   g.strokeStyle=color;g.lineWidth=1;g.beginPath();g.moveTo(a,b);g.lineTo(px,py);g.stroke();
+   boxes.push({r,color,lines,font,stride,detail});
+   break
+  }
+ }
+ // Draw all leaders before any text so later lines cannot strike through labels.
+ for(const {r,color,lines,font,stride,detail} of boxes){
+  g.font=font;
+  g.fillStyle=detail?'#102a35e0':'#112f38d6';g.fillRect(r.x,r.y,r.w,r.h);
+  g.fillStyle=color;g.fillRect(r.x,r.y,3,r.h);
   g.shadowColor='#051016';g.shadowBlur=2;
-  rows.forEach(([str,c],i)=>{g.fillStyle=c;g.fillText(str,Math.round(r.x)+10,Math.round(r.y)+stride+i*stride,width-20)});
+  lines.forEach(([str,c],i)=>{g.fillStyle=c;g.fillText(str,Math.round(r.x)+10,Math.round(r.y)+stride+i*stride)});
   g.shadowBlur=0
  }
  g.font='bold 12px monospace';

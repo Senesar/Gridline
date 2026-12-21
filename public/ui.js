@@ -512,7 +512,36 @@ function moveMarker(e){
  $('notice').textContent='Release to recalculate';
  draw();
 }
+// Once two fingers touch, neither release may place or move a marker.
+const fingers=new Map();
+let pinch=null;
+function touchPair(){
+ const [[x,y],[u,v]]=[...fingers.values()];
+ return {a:(x+u)/2,b:(y+v)/2,d:Math.max(6,Math.hypot(x-u,y-v))}
+}
+function releaseFinger(e){
+ fingers.delete(e.pointerId);
+ if(!pinch)return false;
+ if(!fingers.size)pinch=null;
+ else if(fingers.size===2)startPinch();
+ return true
+}
+function startPinch(){
+ const {a,b,d}=touchPair();
+ pinch={anchor:world(a,b),zoom,d};
+ $('gridTip').hidden=true
+}
 canvas.onpointerdown=e=>{
+ if(e.pointerType==='touch'){
+  fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
+  if(fingers.size>=2||pinch){
+   canvas.setPointerCapture(e.pointerId);
+   if(drag)finishDrag(true);
+   closeMenu();
+   if(fingers.size===2)startPinch();
+   return
+  }
+ }
  if(e.button||!e.isPrimary||drag)return;
  let hit=pendingCopy||e.shiftKey?null:markerAt(e.offsetX,e.offsetY,e.pointerType==='touch');
  if(hit){if(hit.kind)selectTarget(hit.i);else pickGun(hit.i)}
@@ -530,7 +559,19 @@ canvas.onpointerdown=e=>{
   },550)
  }
 };
-canvas.onpointermove=e=>{if(context)return;
+canvas.onpointermove=e=>{
+ if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
+ if(pinch){
+  if(fingers.size===2){
+   const {a,b,d}=touchPair();
+   zoom=Math.max(1,Math.min(128,pinch.zoom*d/pinch.d));
+   const {w,h,s}=view();
+   center=zoom===1?[M[3]/2,M[4]/2]:[pinch.anchor[0]-(a-w/2)/s,pinch.anchor[1]+(b-h/2)/s];
+   clampCenter();scheduleDraw()
+  }
+  return
+ }
+ if(context)return;
  if(!e.isPrimary)return;
  if(drag){
   const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
@@ -549,8 +590,9 @@ function finishDrag(cancel){
   update();
  }
 }
-canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)finishDrag(true)};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(!releaseFinger(e)&&drag?.id===e.pointerId)finishDrag(true)};
 canvas.onpointerup=e=>{
+ if(releaseFinger(e))return;
  if(!drag||!e.isPrimary)return;
  const {hit,moved,blocked}=drag;
  if(hit&&moved)moveMarker(e);
@@ -580,7 +622,7 @@ $('pan').onclick=()=>choose(3);
 $('focus').onclick=()=>{if(valid(gun().p)){gunFocus=true;center=gun().p.slice(0,2);zoom=Math.max(zoom,4);draw()}};
 $('showCards').onclick=()=>{
  const cards=$('cards');cards.hidden=!cards.hidden;
- $('showCards').textContent=cards.hidden?'Show cards':'Hide cards';draw();
+ $('showCards').textContent=cards.hidden?'Show cards':'Hide cards';rememberDisplay();draw();
 };
 $('focusT').onclick=()=>{
  const t=targets[active];
@@ -592,7 +634,7 @@ $('expand').onclick=()=>{
  $('expand').textContent=expanded?'Restore layout':'Expand map';draw()
 };
 document.onkeydown=e=>{
- if($('sightDialog').open||$('workspaces').open||$('cacheDialog')?.open||$('rooms')?.open||$('shareDialog').open||$('guide').open||$('actionPanel').open)return;
+ if($('markerList').open||$('sightDialog').open||$('workspaces').open||$('cacheDialog')?.open||$('rooms')?.open||$('shareDialog').open||$('guide').open||$('actionPanel').open)return;
  if(e.key==='Escape'&&!$('shade').hidden){$('closeControls').onclick();return}
  if(e.key==='Escape'&&context){closeMenu();return}
  if(e.key==='Escape'&&pendingCopy){cancelCopy();return}
@@ -607,9 +649,68 @@ document.onkeydown=e=>{
 $('gunNameField').oninput=()=>{gun().name=$('gunNameField').value.slice(0,28);update()};
 $('pointName').oninput=()=>{targets[active].name=$('pointName').value.slice(0,28);update()};
 $('pointKind').onchange=()=>{targets[active].kind=markerKinds[$('pointKind').selectedIndex];update()};
-$('bands').onchange=draw;
+$('bands').onchange=()=>{rememberDisplay();draw()};
 canvas.onpointerleave=()=>{$('gridTip').hidden=true};
-attachMenu();resetTargets();openScene();
+const displayKey='Gridline:display:v1';
+function rememberDisplay(){
+ try{localStorage.setItem(displayKey,JSON.stringify({cards:!$('cards').hidden,bands:$('bands').checked,mode:$('labelMode').selectedIndex}))}catch{}
+}
+function restoreDisplay(){
+ try{
+  const pref=JSON.parse(localStorage.getItem(displayKey));
+  if(!pref)return;
+  if(typeof pref.cards==='boolean'){
+   $('cards').hidden=!pref.cards;
+   $('showCards').textContent=pref.cards?'Hide cards':'Show cards'
+  }
+  if(typeof pref.bands==='boolean')$('bands').checked=pref.bands;
+  if([0,1,2].includes(pref.mode))$('labelMode').selectedIndex=pref.mode
+ }catch{}
+}
+$('labelMode').onchange=()=>{rememberDisplay();draw()};
+function markerMatches(){
+ const filter=$('markerKind').selectedIndex,words=$('markerFilter').value.trim().toLowerCase().split(/\s+/);
+ const types={target:'Target',base:'Military base',logi:'Logistics',artillery:'Enemy artillery',friendly:'Friendly'};
+ const rows=[];
+ for(const [point,list] of [[false,guns],[true,targets]])for(const [index,item] of list.entries()){
+  if(filter===1&&point||filter===2&&!point||filter===3&&(!point||item.kind!=='friendly'))continue;
+  const title=point?pointName(item):gunName(item);
+  const type=point?types[item.kind]||'Target':'Gun · '+profiles[item.w].name;
+  const placed=valid(item.p);
+  const subtitle=type+' · '+(placed?grid5(item.p[0])+' '+grid5(item.p[1]):'Unplaced');
+  const haystack=(title+' '+subtitle+' '+(item.kind||'')).toLowerCase();
+  if(words.every(word=>haystack.includes(word)))rows.push({item,title,subtitle,point,current:index===(point?active:selected)})
+ }
+ return rows
+}
+function showMarkers(){
+ const rows=markerMatches(),list=$('markerRows');
+ $('markerCount').textContent=rows.length?rows.length+' matches · select to locate':'No matching markers';
+ list.replaceChildren();list.scrollTop=0;
+ for(const row of rows){
+  const button=document.createElement('button'),sub=document.createElement('small');
+  button.textContent=row.title;sub.textContent=row.subtitle;button.append(sub);
+  button.setAttribute('aria-current',String(row.current));
+  button.onclick=()=>{
+   const i=(row.point?targets:guns).indexOf(row.item);
+   if(i<0){showMarkers();return}
+   $('markerList').close();resetMenu();
+   if(row.point)selectTarget(i);else pickGun(i);
+   if(valid(row.item.p)){center=row.item.p.slice(0,2);zoom=Math.max(4,zoom);draw()}
+  };
+  list.append(button)
+ }
+}
+$('findMarkers').onclick=()=>{
+ if(drag||pinch)return;
+ closeMenu();$('markerFilter').value='';$('markerKind').selectedIndex=0;
+ showMarkers();$('markerList').showModal();$('markerFilter').focus()
+};
+$('markerFilter').oninput=$('markerKind').onchange=showMarkers;
+$('markerFilter').onkeydown=e=>{
+ if(e.key==='Enter'){e.preventDefault();$('markerRows').firstElementChild?.click()}
+};
+restoreDisplay();attachMenu();resetTargets();openScene();
 new ResizeObserver(draw).observe(canvas);
 function asDataURL(file){
  return new Promise((resolve,reject)=>{
