@@ -1,7 +1,7 @@
 // The adapter supplies atomic create and compare-and-swap operations.
 // Invite codes are bearer credentials. Never put them in URLs or logs.
 import {validScene} from './validation.mjs';
-import {login,roleOf,publicAccount,moderate,digest} from './accounts.mjs';
+import {accountName,login,roleOf,publicAccount,moderate,digest} from './accounts.mjs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 const token=n=>randomBytes(n).toString('base64url');
 
@@ -34,22 +34,36 @@ function assign(previous,state,owners,actor,restricted){
  if(restricted&&JSON.stringify(previous.wind)!==JSON.stringify(state.wind))return null;
  return result
 }
-export async function rooms(req,db,secret){
+// Separate storage keys from the 12-character room IDs. Never store raw addresses.
+async function allowCreation(db,address){
+ const span=600000,window=Math.floor(Date.now()/span),expires=(window+1)*span;
+ const key='limit-'+digest(window+'|'+address).slice(0,32);
+ for(let i=0;i<6;i++){
+  const found=await db.get(key);
+  const count=found?.data.count||0;
+  if(count>=5)return false;
+  const next={count:count+1,seq:count+1,expires};
+  if(found?await db.update(key,found.etag,next):await db.create(key,next))return true
+ }
+ return false
+}
+export async function rooms(req,db,address='unknown'){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'JSON POST required'},405);
- if(!secret)return reply({error:'Rooms unavailable. The site owner must set GRIDLINE_HOST_KEY for Functions and redeploy.'},503);
+
  try{
   if(+req.headers.get('content-length')>150000)return reply({error:'Scene too large'},413);
   const raw=await req.text();if(Buffer.byteLength(raw)>150000)return reply({error:'Scene too large'},413);
   const input=JSON.parse(raw);
   if(!input||typeof input!=='object')return reply({error:'Invalid request'},400);
-  const {action,code,password,state,rev,identity,name,policy,pass,target,operation}=input;
+  const {action,code,state,rev,identity,name,policy,pass,target,operation}=input;
   if(['create','write'].includes(action)&&!validScene(state))return reply({error:'Invalid snapshot'},400);
   if(action==='create'){
-   if(typeof password!=='string'||!same(digest(password),digest(secret)))return reply({error:'Invalid host passphrase'},403);
+   if(!accountName(name)||typeof pass!=='string'||pass.length<12||pass.length>128)return reply({error:'Enter a valid username and a 12–128 character player password.'},400);
+   if(!await allowCreation(db,address))return reply({error:'Room creation limit reached for this network. Try again in up to 10 minutes. Joining remains available.'},429);
    const id=token(9),keys={host:token(18),editor:token(18),viewer:token(18)};
    const grants=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,digest(v)]));
    const expires=Date.now()+43200000;
-   if(password===pass)return reply({error:'Choose a separate player password.'},400);
+
    const accounts=[],auth=await login(accounts,'host',name,pass,false);
    if(auth.error)return reply({error:auth.error},auth.status);
    const players=presence({},publicAccount(auth.account),action),owners=assign(null,state,{},'host',false);

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {rooms} from '../server/api.mjs';
 import {state,pass} from './fixture.mjs';
-let data;
-const db={create:async(k,v)=>{data=v;return true},get:async()=>({data,etag:data.seq}),update:async(k,e,v)=>{assert.equal(e,data.seq);data=v;return true}};
+let data;const limits=new Map();
+const db={create:async(k,v)=>{if(k.startsWith('limit-'))limits.set(k,v);else data=v;return true},get:async k=>k.startsWith('limit-')?null:({data,etag:data.seq}),update:async(k,e,v)=>{assert.equal(e,data.seq);data=v;return true}};
 async function send(input,status=200){
- const response=await rooms(new Request('https://test.invalid/api/rooms',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)}),db,'server-test');
+ const response=await rooms(new Request('https://test.invalid/api/rooms',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)}),db,'192.0.2.2');
  const result=await response.json();
  assert.equal(response.status,status,input.action+' '+(result.error||''));
  assert(!JSON.stringify(result).includes(pass));assert(!JSON.stringify(result).includes('"hash"'));return result
 }
-const created=await send({action:'create',password:'server-test',name:'Captain',pass,state});
+const created=await send({action:'create',name:'Captain',pass,state});
 const host={code:created.codes.host,identity:created.identity};
 const join=(name,extra={},status)=>send({action:'join',name,code:created.codes.editor,pass,...extra},status);
 const initial=await send({...host,action:'read',compact:true,rev:1});

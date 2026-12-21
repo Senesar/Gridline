@@ -12,13 +12,13 @@ Before publishing, confirm redistribution rights for any map or mod assets you h
 
 ## Preview on Windows
 
-Install Node.js 22 or later. Extract the project and double-click Preview.cmd. Open the address shown in the terminal. Use the temporary passphrase shown there to create a room. For a second player on the same computer, use another browser profile. This local preview binds to loopback only.
+Install Node.js 22 or later. Extract the project and double-click Preview.cmd. Open the address shown in the terminal. For a second player on the same computer, use another browser profile. This local preview binds to loopback only.
 
 ## Netlify with rooms
 
 1. Put the extracted project in its own Git repository. Keep netlify.toml and package.json at the repository root. Commit public/data, including the optional detail packs if desired. No API keys or room data belong in Git.
 2. Import the repository into Netlify. Use the root as base, python3 build.py --netlify as the build command, dist as the publish directory, and netlify/functions as the Functions directory. These values are in netlify.toml. Netlify installs the Blobs package from package.json.
-3. In site environment variables set GRIDLINE_HOST_KEY to a long random passphrase, available to Functions in production. Do not put it in build.py, the client bundle or public. A missing key disables rooms. Leave it unset for preview contexts unless intentionally testing with separate data.
+3. Room creation is public. No server passphrase is required. Any previous GRIDLINE_HOST_KEY value is ignored and can be removed.
 4. Deploy. Open the HTTPS URL, inspect the map and create a test room. Verify a second browser can join as viewer and an editor can update a marker. Test Close for everyone. Confirm the scheduled expiry function runs. Limit access and review billing and request limits before inviting a large group.
 
 A manual static upload of public alone does not install Functions. For large maps, use the Git workflow or Netlify CLI from the project root. With the CLI installed, run npm install, netlify login, netlify init or netlify link, then netlify deploy --build for a preview. Run netlify deploy --build --prod only when ready to publish. Do not upload this entire repository as static files.
@@ -26,7 +26,7 @@ A manual static upload of public alone does not install Functions. For large map
 ## If Netlify becomes unavailable
 
 - **Any static host** can serve public over HTTPS. The calculator and text sharing work independently. Sessions require the room API. No cross-origin API is needed.
-- **Another host with Node 22+** can run the same site and rooms with no npm packages. Use a single persistent process. From the repository root set GRIDLINE_HOST_KEY in your host's secrets, HOST to 0.0.0.0 and PORT to the upstream port. Run node server/local.mjs. Use an HTTPS reverse proxy or a managed HTTPS host. Keep .rooms on a private writable persistent volume. Serve only public. Never expose the project root, logs or .rooms. This implementation is single-instance. For multiple instances implement the atomic storage interface in server/api.mjs with a shared database.
+- **Another host with Node 22+** can run the same site and rooms with no npm packages. Use a single persistent process. From the repository root set HOST to 0.0.0.0 and PORT to the upstream port. Run node server/local.mjs. Use an HTTPS reverse proxy or a managed HTTPS host. Keep .rooms on a private writable persistent volume. Serve only public. Never expose the project root, logs or .rooms. This implementation is single-instance. For multiple instances implement the atomic storage interface in server/api.mjs with a shared database.
 - **No hosting** is required for Gridline-24.html. Keep it alongside the original Maps and Terrain directories. It does not use the web tile packs or the room API. The separate offline ZIP provides Terrain. The two builds can exchange GL1 text snapshots.
 - Browser storage is specific to an origin. Before switching domains or retiring a provider, export each important map using Share map → Full map. Import into the replacement site. When replacing a fresh workspace, check Replace entire map and review before confirming. If an open room loses its connection, export before leaving or closing the tab. Room codes and live state do not automatically transfer between servers. Start a new room from the imported snapshot.
 - Keep a copy of this release and both map packs outside your hosting provider. A service worker is a convenience for visited areas, not a permanent backup.
@@ -86,10 +86,10 @@ Permissions apply to everyone using the editor invitation. The server rejects un
 
 ### Moving to a container host
 
-Extract the optional detail packs into public/data before building. Run these commands from the project root with GRIDLINE_HOST_KEY already set in the environment.
+Extract the optional detail packs into public/data before building. Run these commands from the project root.
 
     docker build -t gridline:0.23 .
-    docker run --rm --name gridline -p 127.0.0.1:8080:8080 -e GRIDLINE_HOST_KEY -v gridline-rooms:/rooms gridline:0.23
+    docker run --rm --name gridline -p 127.0.0.1:8080:8080 -v gridline-rooms:/rooms gridline:0.23
 
 Use an HTTPS reverse proxy for remote access. The image serves the prebuilt public directory. Run python3 build.py first after editing sources. Use one running instance per room volume. For direct Node hosting, GRIDLINE_ROOM_DIR selects a private persistent directory outside public. Restart with the same volume to retain unexpired rooms. No provider-to-provider database migration is included.
 
@@ -97,7 +97,7 @@ Run node tests/stress.mjs for 12 concurrent simulated editors, permission enforc
 
 ## 0.23 · Session accounts and moderation
 
-Start a new room after upgrading. Older rooms cannot be resumed. Export a map block on the old build before switching. Use HTTPS for remote play. A room creator enters a username, a unique room password and the server creation passphrase. Everyone else enters their invitation, username and room password. Never send your player password with the invitation.
+Start a new room after upgrading. Older rooms cannot be resumed. Export a map block on the old build before switching. Use HTTPS for remote play. A room creator enters a username, a personal player password. Everyone else enters their invitation, username and own player password. Never send your player password with the invitation.
 
 Names are case-insensitive and reserved on first use for this 12-hour room only. Up to 64 names can be claimed. Rejoining needs the same type of invitation. There is no password reset. A fresh login replaces the previous login. Leave signs out. Same-tab recovery stores a bearer token and invitations when enabled. It does not store the player password.
 
@@ -120,3 +120,7 @@ Unchanged room reads omit the roster, owners and map state. Changes to roles or 
 ### Build 24.2
 
 The Netlify overview uses level 2 from the same ArmaMapsTiles revision as the zoomed-in map. Individual missing images retry through Gridline's GitHub files and jsDelivr. If a tile is still missing the renderer uses level 3 at full extent. Elevations try GitHub and then jsDelivr, verifying both against the build's file hashes. Neither route uses Netlify for map data. The warning distinguishes absent elevation coverage from failed downloads and includes the loader error. Controls → Retry elevation retries without clearing the scene.
+
+### Build 24.3 · Public creation
+
+Anyone can create a room with a username and personal password. The creator is the host for that room only. Existing rooms keep their codes, roles and expiration. Other players still need invitations. The API accepts five valid creation attempts per network address in each fixed ten-minute window. A shared network shares this allowance. The portable server uses its socket peer, so a reverse proxy can pool users. Joining and normal synchronization do not consume this allowance.

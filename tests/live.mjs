@@ -4,8 +4,8 @@ import {strict as assert} from 'node:assert';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import vm from 'node:vm';
-const dir=await mkdtemp(tmpdir()+'/gridline-'),secret='test-only-passphrase';
-const server=await start({port:0,dir,secret});
+const dir=await mkdtemp(tmpdir()+'/gridline-');
+const server=await start({port:0,dir});
 const url='http://127.0.0.1:'+server.address().port+'/';
 async function call(body,expected=200){
  const res=await fetch(url+'api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -32,8 +32,9 @@ function player(records=new Map()){
  run("$('keepRoom').checked=true");return {run,p,records}
 }
 try{
- await call({action:'create',name:'Host',pass,state,password:'wrong'},403);
- const {codes,identity}=await call({action:'create',name:'Host',pass,state,password:secret});
+ assert(!html.includes('roomPassword')&&!html.includes('Host passphrase'));
+ await call({action:'create',name:'Host',pass:'short',state},400);
+ const {codes,identity}=await call({action:'create',name:'Host',pass,state});
  await call({action:'write',state,code:codes.viewer,rev:1},403);
  await call({action:'close',code:codes.editor},403);
  const signed=await call({action:'join',pass,name:'User',code:codes.editor});
@@ -49,12 +50,12 @@ try{
   assert(html.includes('img-src https://raw.githubusercontent.com'));
   assert(a.run("folders.get(maps[1]).startsWith('https://raw.githubusercontent.com/ArmaMapTiles/ArmaMapsTiles/')"));
  }
- await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('roomPassword').value='incorrect';$('createRoom').onclick()");
- assert(a.run("$('playerPass').value==='room-test-password'&&$('roomPassword').value==='incorrect'"));
+ await a.run("$('playerName').value='';$('playerPass').value='room-test-password';$('createRoom').onclick()");
+ assert(a.run("$('playerPass').value==='room-test-password'"));
  a.run("$('rooms').onclose()");
- assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
- await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('roomPassword').value='test-only-passphrase';$('createRoom').onclick()");
- assert(a.run("!$('playerPass').value&&!$('roomPassword').value"));
+ assert(a.run("!$('playerPass').value"));
+ await a.run("$('playerName').value='Owner';$('playerPass').value='room-test-password';$('createRoom').onclick()");
+ assert(a.run("!$('playerPass').value"));
  assert.equal(a.p.delay,5000);
  a.run('document.hidden=true');await a.p.tick();assert.equal(a.p.delay,60000);
  a.run('document.hidden=false');

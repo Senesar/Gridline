@@ -226,7 +226,7 @@
    report('Connecting…');
    const name=resume?.name||$('playerName').value.trim(),pass=$('playerPass').value;
    if(!resume&&(!/^[A-Za-z0-9][A-Za-z0-9_. -]{0,23}$/.test(name)||pass.length<12))throw Error('Enter a username and a room password of at least 12 characters.');
-   const result=await request(resume?{action:'read',code,identity:resume.identity}:{name,pass,...(create?{action:'create',password:$('roomPassword').value,state}:{action:'join',code})});
+   const result=await request(resume?{action:'read',code,identity:resume.identity}:{name,pass,...(create?{action:'create',state}:{action:'join',code})});
    const identity=result.identity||resume?.identity;
    const base=create?state:result.state;
    checkRoom(base);
@@ -253,7 +253,7 @@
    $('roomCode').value='';forget();checkpoint();
    report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:cadence(room))
   }catch(e){if(resume&&[410,403].includes(e.status))forget();report(e.message)}
-  finally{if(room)$('playerPass').value=$('roomPassword').value='';$('joinRoom').disabled=$('createRoom').disabled=false}
+  finally{if(room)$('playerPass').value='';$('joinRoom').disabled=$('createRoom').disabled=false}
  }
  function leave(){
   const departure=room.stopped?null:request({action:'leave',code:room.code}).catch(()=>{});
@@ -273,7 +273,7 @@
  $('forgetRoom').onclick=()=>{forget();$('roomOpen').textContent='Sessions'};
  $('keepRoom').onchange=()=>{if(!$('keepRoom').checked)forget();else checkpoint()};
  if(pending())$('roomOpen').textContent='Resume room';
- dialog.onclose=()=>{$('playerPass').value=$('roomPassword').value=''};
+ dialog.onclose=()=>{$('playerPass').value=''};
  $('createRoom').onclick=()=>enter(true);$('joinRoom').onclick=()=>enter(false);
  $('leaveRoom').onclick=()=>pageAction('Leave room?','Unsynced changes will be lost. Export first to keep a copy.','Leave',leave);
  $('endRoom').onclick=()=>pageAction('Close room?','All players will be disconnected.','Close room',async()=>{

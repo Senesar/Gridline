@@ -5,7 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {rooms} from './api.mjs';
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-export async function start({port=8080,host='127.0.0.1',dir='.rooms',secret='' }={}){
+export async function start({port=8080,host='127.0.0.1',dir='.rooms' }={}){
  const location=resolve(dir);
  if(location===resolve(root)||location.startsWith(root))throw Error('Room storage must be outside public/');
  await mkdir(dir,{recursive:true,mode:0o700});
@@ -22,7 +22,7 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms',secret='' }
  const db={get,create:(id,data)=>lock(async()=>!(await get(id))&&save(id,data)),
   update:(id,rev,data)=>lock(async()=>(await get(id))?.etag===rev&&save(id,data))};
  const sweep=()=>lock(async()=>{
-  for(const name of await readdir(dir))if(/^[\w-]{12}\.json$/.test(name)){
+  for(const name of await readdir(dir))if(/^(?:[\w-]{12}|limit-[a-f0-9]{32})\.json$/.test(name)){
    const id=name.slice(0,-5);
    if((await get(id))?.data.expires<=Date.now())await unlink(path(id))
   }
@@ -38,7 +38,7 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms',secret='' }
      for await(const chunk of req){n+=chunk.length;if(n>150000){res.writeHead(413).end();return}parts.push(chunk)}
      opts.body=Buffer.concat(parts)
     }
-    const response=await rooms(new Request(url,opts),db,secret);
+    const response=await rooms(new Request(url,opts),db,req.socket.remoteAddress);
     res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());return
    }
    if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end();
@@ -54,6 +54,6 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms',secret='' }
  await new Promise((ok,fail)=>server.once('error',fail).listen(port,host,ok));return server
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const server=await start({dir:process.env.GRIDLINE_ROOM_DIR||".rooms",host:process.env.HOST||'127.0.0.1',port:Number(process.env.PORT||8080),secret:process.env.GRIDLINE_HOST_KEY});
+ const server=await start({dir:process.env.GRIDLINE_ROOM_DIR||".rooms",host:process.env.HOST||'127.0.0.1',port:Number(process.env.PORT||8080)});
  console.log('Gridline listening on port',server.address().port)
 }

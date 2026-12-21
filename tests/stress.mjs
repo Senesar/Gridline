@@ -4,9 +4,9 @@ import {randomUUID} from 'node:crypto';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
-const dir=await mkdtemp(tmpdir()+'/gridline-stress-'),secret=randomUUID();
+const dir=await mkdtemp(tmpdir()+'/gridline-stress-');
 let server;
-const boot=async()=>server=await start({dir,secret,port:0});
+const boot=async()=>server=await start({dir,port:0});
 async function shutdown(){
  const s=server;server=null;
  if(s){s.closeAllConnections();await new Promise(resolve=>s.close(resolve))}
@@ -19,7 +19,7 @@ async function post(body,status=200){
 try{
  await assert.rejects(start({port:0,dir:'public/private-test'}),/outside public/);
  await boot();
- const {codes,identity}=await post({action:'create',name:'Host',pass,state,password:secret});
+ const {codes,identity}=await post({action:'create',name:'Host',pass,state});
  const admin={action:'policy',code:codes.host,identity,policy:'own'};
  await post({...admin,code:codes.editor},403);
  await post(admin);
