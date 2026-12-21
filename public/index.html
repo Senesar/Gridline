@@ -194,10 +194,11 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id=limits></div>
 <hr><div id=ex class=gold></div><div class=cap>02 &nbsp; Targets &amp; coordinates · m</div>
 <div class=row><input id=pointName aria-label="Point name" maxlength=28 placeholder="Point name"><select id=pointKind aria-label="Marker type"><option>Target</option><option>Military base</option><option>Logi point</option><option>Enemy artillery</option><option>Friendly position</option></select></div><div id=fields></div>
-<label><input style="width:auto" type=checkbox id=manual> Manual endpoint heights</label><p id=terrain role=status></p><button id=retryTerrain hidden>Retry elevation</button><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
+<label><input style="width:auto" type=checkbox id=manual> Manual endpoint heights</label><p id=terrain role=status></p><button id=retryImages hidden>Retry map images</button> <button id=retryTerrain hidden>Retry elevation</button><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
 <p id=state></p><hr><details><summary>Optional overrides</summary><p>Map imagery and available terrain load on demand. Use a single full-map image only to replace the background. PNG elevation files are separate. <span id=expected></span></p>
 <label class=btn>Replace background<input hidden id=picture type=file accept="image/png,image/jpeg,image/webp"></label>
 <label class=btn>Elevation PNG<input hidden id=heightfile type=file accept="image/png"></label>
+<div id=localElevation hidden><button id=keepElevation disabled>Save elevation on device</button> <button id=forgetElevation hidden>Forget saved PNG</button><p id=elevationNote role=status></p></div>
 <label class=btn>Bulk elevation PNGs<input hidden type=file multiple accept="image/png" id=bulk></label><p id=loaded></p><p id=files></p><button id=remove>Remove files</button> <button id=save disabled>Save HTML</button></details>
 </aside>
 <section><article id=mapPanel><div class="bar tools"><label>Map<select aria-label=Map id=map></select></label><label>Point<select aria-label="Selected target" id=which></select></label><button id=add>+ Target</button><button id=addEnemy>+ Enemy artillery</button><button id=addFriend>+ Friendly</button><button id=del>Delete point</button><button id=shareMap>Share map</button></div><div class=bar><button id=findMarkers>Markers</button><button id=minus aria-label="Zoom out">−</button><button id=plus aria-label="Zoom in">+</button><button id=sightOpen>Line of sight</button><button id=fit>Fit map</button><span class=grow></span><button id=focus>Find gun</button><button id=focusT>Find point</button><button id=expand>Expand map</button><button id=showCards>Hide cards</button></div>
@@ -208,7 +209,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong id=terrainWarning>Heightmap unavailable</strong><span id=terrainReason>Enter heights manually. Terrain shading and airburst checks are unavailable.</span><b>Click to dismiss</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
 <div class=bar><button id=pan>Pan</button><button id=origin>Move G1</button><button id=target>Move T1</button><button id=next>Place multiple</button><label><input type=checkbox checked id=bands style="width:auto"> Blocked terrain</label><button id=copyPoint>Copy point</button><button id=undoMarker disabled>Undo delete</button><small id=radioStatus role=status></small><small id=coverage></small></div></article>
 <div class=key>Blue · low &nbsp; / &nbsp; Amber · high &nbsp; / &nbsp; <span style="color:#ddb0ff">Purple · low blocked, high clear</span> / <span style="color:#8deaf0">Teal · low unavailable, high clear</span> / Orange · low early burst, high clear / Red · blocked / Gold · airburst only / Outline · spread &nbsp; / &nbsp; Dot · corrected direction</div><small id=quality></small><p id=notice></p>
-</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 26.0</footer></main>
+</section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 27.0</footer></main>
 <dialog id=markerList aria-labelledby=markerTitle>
 <form method=dialog class=row><h2 id=markerTitle>Markers</h2><span class=grow></span><button>Close</button></form>
 <input id=markerFilter type=search autocomplete=off placeholder="Search ID, name, team or type" aria-label="Search markers">
@@ -292,6 +293,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <dialog id=guide aria-labelledby=guideTitle>
 <form method=dialog class=row><h2 id=guideTitle>Gridline guide</h2><button>Close</button></form>
 <h3>Start a map</h3>
+<p>◆ marks bundled elevation. For other maps, open Controls → Optional overrides to import a compatible elevation PNG. The hosted app can save it in this browser. It stays private to this device.</p>
 <ol><li>Choose a map and gun. Type a callsign in <strong>Gun name</strong>.</li>
 <li>Use <strong>Move G</strong> to place the gun. Pick <strong>+ Target</strong> and click the map.</li>
 <li>Select a point at the top of the cards. Click a gun card to switch guns.</li></ol>

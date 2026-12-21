@@ -1,5 +1,12 @@
 // Static, local Zoomify tiles. Keep the overview underneath missing or pending tiles.
 const detailCache=new Map(),folders=new Map();
+async function forgetBrokenImage(url){
+ if(!hosted||!url||!globalThis.caches||globalThis.navigator?.onLine===false)return;
+ try{
+  const store=await caches.open('gridline-'+new URL('./',document.baseURI).pathname+'|data-v1');
+  await store.delete(url)
+ }catch{}
+}
 // Locate the Zoomify root without directory access, a server or a file picker.
 function probeFolder(m){
  if(hosted){
@@ -60,7 +67,7 @@ function detail(g,x,y,width,height,w,h,d){
   const url=root+'TileGroup'+group+'/'+z+'-'+i+'-'+j+'.jpg';
   let img=detailCache.get(url);
   if(!img){
-   img=new Image();img.onload=img.onerror=scheduleDraw;if(hosted&&!hosted.tileRoot)webTile(img,maps.indexOf(M),z,i,j);
+   img=new Image();img.onload=scheduleDraw;img.onerror=()=>{forgetBrokenImage(img.src);scheduleDraw()};if(hosted&&!hosted.tileRoot)webTile(img,maps.indexOf(M),z,i,j);
    else{if(hosted){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.decoding='async'}img.src=url}
   }else detailCache.delete(url);
   detailCache.set(url,img);

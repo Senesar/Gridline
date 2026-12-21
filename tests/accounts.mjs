@@ -9,6 +9,15 @@ async function send(input,status=200){
  assert.equal(response.status,status,input.action+' '+(result.error||''));
  assert(!JSON.stringify(result).includes(pass));assert(!JSON.stringify(result).includes('"hash"'));return result
 }
+for(const [type,site,body,status] of [
+ ['application/json','cross-site','{}',403],
+ ['application/jsonp','same-origin','{}',405],
+ ['application/json','same-origin','x'.repeat(150001),413],
+ ['application/json','same-origin','{"action":"unknown"}',400]
+]){
+ const res=await rooms(new Request('https://test.invalid/api/rooms',{method:'POST',headers:{'content-type':type,'sec-fetch-site':site},body}),db);
+ assert.equal(res.status,status);assert.equal(res.headers.get('cache-control'),'no-store')
+}
 const created=await send({action:'create',name:'Captain',pass,state});
 const host={code:created.codes.host,identity:created.identity};
 const join=(name,extra={},status)=>send({action:'join',name,code:created.codes.editor,pass,...extra},status);

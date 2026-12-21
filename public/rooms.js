@@ -252,7 +252,7 @@
   }finally{applying=false;restrictions()}
  }
  async function request(body){
-  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({identity:room?.identity,name:room?.name,...body}),signal:AbortSignal.timeout(12000)});
+  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
   if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sessions unavailable here. Use Share map for text exchange.');
   const data=await r.json();
   if(data.error){const e=Error(data.error);e.status=r.status;throw e}
@@ -262,6 +262,7 @@
  function cadence(r){
   if(document.hidden)return 60000;
   const age=Date.now()-r.activity;
+  if(age>=120000&&r.players?.length===1&&!r.standby)return 30000;
   return age<10000?2000:age<60000?5000:15000
  }
  function schedule(ms=5000){
@@ -302,6 +303,7 @@
    if(room!==r)return;
    r.lastSync=Date.now();r.failures=0;$('retrySync').hidden=true;
    if(!data.unchanged){roster(data);r.version=data.version}
+   if(r.players?.length>1&&delay===30000)delay=5000;
    if(write||data.state){r.activity=Date.now();delay=cadence(r)}
    if(data.state){
     if(busy()){report('Update waiting');delay=3000;return}

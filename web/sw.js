@@ -11,6 +11,10 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  }
  await self.clients.claim()
 })()));
+function usable(response){
+ const mime=response.headers?.get('content-type')||'';
+ return !/html|json|xml/i.test(mime)&&response.headers?.get('content-length')!=='0'&&response.status!==206
+}
 self.addEventListener('fetch',e=>{
  const req=e.request,u=new URL(req.url);
  if(req.method!=='GET'||u.search)return;
@@ -20,10 +24,10 @@ self.addEventListener('fetch',e=>{
    try{
     cache=await caches.open(dataName);
     const hit=await cache.match(req);
-    if(hit)return hit
+    if(req.cache!=='reload'&&hit&&usable(hit))return hit
    }catch{}
    const res=await fetch(req);
-   if(cache&&res.ok&&res.type==='cors'&&!res.headers.get('content-type')?.includes('text/html')){
+   if(cache&&res.ok&&res.type==='cors'&&usable(res)){
     try{await cache.put(req,res.clone())}catch{}
    }
    return res
@@ -33,10 +37,15 @@ self.addEventListener('fetch',e=>{
  const path=u.href.slice(base.href.length)||'index.html';
  if(!SHELL.includes(path)&&!path.startsWith('data/'))return;
  e.respondWith((async()=>{
-  const cache=await caches.open(path.startsWith('data/')?dataName:cacheName),cached=await cache.match(path);
-  if(cached)return cached;
+  const data=path.startsWith('data/');
+  let cache;
+  try{
+   cache=await caches.open(data?dataName:cacheName);
+   const cached=await cache.match(path);
+   if(cached&&(!data||usable(cached)))return cached
+  }catch{}
   const res=await fetch(req);
-  if(res.ok&&res.type==='basic'&&(!path.startsWith('data/')||!res.headers.get('content-type')?.includes('text/html')))try{await cache.put(path,res.clone())}catch{}
+  if(cache&&res.ok&&res.type==='basic'&&(!data||usable(res)))try{await cache.put(path,res.clone())}catch{}
   return res
  })())
 });

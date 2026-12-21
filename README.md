@@ -1,4 +1,4 @@
-# Gridline 0.26 · Arma Reforger
+# Gridline 0.27 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -35,7 +35,7 @@ A manual static upload of public alone does not install Functions. For large map
 
 Sessions → Create room publishes the current game scene to the configured server. Editor access defaults to full editing. Hosts can restrict it under Sessions. Send viewers the viewer code only. Keep the host recovery code private. Only the host can close a room. Sign-in restores the current account role, including any hosting transfers. Treat room codes like passwords. Accounts last for the room lifetime. Replace exposed invitations and review the player list.
 
-Visible rooms poll every 2 seconds after changes, 5 seconds during normal use and 15 seconds after a minute without changes. Hidden tabs poll every 60 seconds. Offline tabs pause until reconnection. Failed requests back off to 60 seconds. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. Rooms start with 12 hours of access. Hosts can extend them up to 24 hours total. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
+Visible rooms poll every 2 seconds after changes, 5 seconds during normal use and 15 seconds after a minute without changes. After two idle minutes, a solo room without a standby polls every 30 seconds. Hidden tabs poll every 60 seconds. Offline tabs pause until reconnection. Failed requests back off to 60 seconds. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. Rooms start with 12 hours of access. Hosts can extend them up to 24 hours total. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
 
 If the service is down, keep using local maps and Share map. With local detail packs installed, Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
 
@@ -150,3 +150,15 @@ Open Markers to filter guns, points and friendlies. Words match across ID, name,
 Automatic labels use short IDs when names cannot fit. Large text increases font size. Selected only keeps the active point, selected gun and team pings. Browser preferences remember label mode, card visibility and terrain shading. Explicit workspace views still apply when opened.
 
 Pinch to zoom and pan with two fingers. A second contact cancels a pending marker drag or long press. Swipe narrow toolbars horizontally to reach more actions.
+
+## 0.27 · Offline recovery and public hosting
+
+The current manifest covers 31 of 41 maps. The 29 PNGs and nine grids overlap on seven maps. Kolguyev, Zarichne, Arland, Yunakivka, Ruha, Rostov, Grotov, Chervonopilia, Lysychansk and Kupiansk lack packaged elevation. Dunaj is relief only.
+
+On those ten maps, open Controls → Optional overrides → Elevation PNG. Import a compatible ArmaCalc elevation image and select Save elevation on device. Check the displayed map and expected dimensions before importing. The app checks the PNG header, dimensions and decode. It cannot establish that the pixels represent the right map or elevation scale. Only use a trusted matching file.
+
+The saved copy is local to this browser and hosted site path. Forget saved PNG removes it from future loads. The current map keeps its active data until reset. Browser storage can be cleared or evicted. Keep original files for offline use. The standalone file still supports the adjacent Terrain folder.
+
+Retry map images clears the current in-memory imagery and requests the map again without clearing positions. Retry elevation revalidates corrupted downloads. A blocked cache falls back to network access when available.
+
+Room requests require JSON and are bounded to 150,000 bytes during reading. The server rejects browser requests marked cross-site. These checks complement account checks and creation throttling. They do not cap aggregate public traffic. Run node tests/recovery.mjs to check map coverage, cache recovery and isolation of locally stored files.

@@ -125,6 +125,7 @@ function loadPreview(){
    const urls=[folders.get(M)+'TileGroup0/2-'+tile,hosted.assetRoot+path,hosted.mirror+path];
    img.onerror=()=>{
     if(M!==maps[i])return;
+    if(typeof forgetBrokenImage==='function')forgetBrokenImage(img.src);
     if(urls.length){img.src=urls.shift();return}
     img.onerror=null;scheduleDraw()
    };
@@ -392,6 +393,10 @@ $('noGrid').onclick=()=>{dismissedTerrain=epoch;syncShade()};
 function resetImages(){
  clearTimeout(terrainTimer);terrainTimer=null;$('noGrid').hidden=true;
  for(const t of [...targets,...guns])t.p[2]=NaN;cache.clear();
+ const localOnly=hosted&&!hasBundledTerrain(maps.indexOf(M));
+ $('localElevation').hidden=!localOnly;$('keepElevation').disabled=true;$('forgetElevation').hidden=true;
+ $('elevationNote').textContent='Import a matching ArmaCalc PNG first. Dimensions alone cannot verify terrain accuracy.';
+ $('retryImages').hidden=!hosted||maps.indexOf(M)===40;
  builtIn=null;loadPreview();delete imports.picture;delete imports.heightfile;$("save").disabled=true;epoch++;background=heights=null;
  for(const id of ['picture','heightfile'])$(id).value='';
  $('files').textContent='';$('terrain').textContent='Manual heights · '+M[3]+' × '+M[4]+' m';
@@ -400,11 +405,55 @@ function resetImages(){
 }
 // Browsers restrict canvas reads from adjacent file URLs. The optional
 // installer writes one base64 data module per verified PNG for local loading.
+// Only PNGs explicitly saved by this browser are kept outside the map cache.
+const hasBundledTerrain=id=>!!terrainData[id]||!!hosted?.heights.includes(id);
+const localKey=id=>new URL('./local-elevation/'+encodeURIComponent(maps[id][0])+'.png',document.baseURI).href;
+const localStore=()=>caches.open('gridline-elevation-v1:'+new URL('./',document.baseURI).pathname);
+async function savedElevation(id,stamp){
+ try{
+  const response=await (await localStore()).match(localKey(id));
+  if(!response||stamp!==epoch)return;
+  $('forgetElevation').hidden=false;
+  const name=maps[id][2].split('/').pop();
+  const file=new File([await response.blob()],name,{type:'image/png'});
+  if(stamp!==epoch||imports.heightfile||$('manual').checked)return;
+  if(await loadImage({id:'heightfile',files:[file],local:true},true)){
+   $('terrain').textContent='Saved on this device · '+name;
+   $('keepElevation').disabled=true
+  }
+ }catch{if(stamp===epoch)$('elevationNote').textContent='Browser storage unavailable. You can still import a PNG.'}
+}
+$('keepElevation').onclick=async()=>{
+ const id=maps.indexOf(M),file=imports.heightfile,stamp=epoch;
+ if(!file||hasBundledTerrain(id)||!hosted)return;
+ try{
+  await (await localStore()).put(localKey(id),new Response(file,{headers:{'Content-Type':'image/png'}}));
+  if(epoch!==stamp)return;
+  $('elevationNote').textContent='Saved in this browser for '+M[0]+'.';
+  $('forgetElevation').hidden=false;$('keepElevation').disabled=true
+ }catch{if(epoch===stamp)$('elevationNote').textContent='Could not save. Check browser storage space.'}
+};
+$('forgetElevation').onclick=async()=>{
+ const id=maps.indexOf(M),stamp=epoch;
+ try{
+  await (await localStore()).delete(localKey(id));
+  if(epoch!==stamp)return;
+  $('forgetElevation').hidden=true;$('keepElevation').disabled=!imports.heightfile;
+  $('elevationNote').textContent='Saved copy removed. This session keeps its loaded terrain.'
+ }catch{if(epoch===stamp)$('elevationNote').textContent='Could not remove the saved copy.'}
+};
+$('retryImages').onclick=()=>{
+ if(!hosted||background)return;
+ packets.clear();folders.delete(M);loadPreview();draw()
+};
 function loadInstalledTerrain(){
  if(hosted){
   const id=maps.indexOf(M);
   if(hosted.heights.includes(id))return trackTerrain(epoch,webTerrain(id,epoch));
-  if(!terrainData[id])$('terrain').textContent='No elevation data supplied for '+M[0];
+  if(!terrainData[id]){
+   $('terrain').textContent='No elevation data supplied for '+M[0];
+   if(globalThis.caches)return trackTerrain(epoch,savedElevation(id,epoch))
+  }
   return
  }
  const stamp=epoch,name=M[2].split('/').pop().toLowerCase();
@@ -430,6 +479,13 @@ async function loadImage(input,isHeight){
  if(isHeight)$('terrain').textContent='Checking terrain file…';
  const url=URL.createObjectURL(file);
  try{
+  if(isHeight){
+   const header=new DataView(await file.slice(0,24).arrayBuffer());
+   if(stamp!==epoch)return;
+   if(header.byteLength!==24||header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||
+     header.getUint32(12)!==0x49484452||![0,1,-1].some(delta=>header.getUint32(16)===M[7]+delta&&header.getUint32(20)===M[8]+delta))
+    throw Error('Expected '+M[7]+' × '+M[8]+' PNG.')
+  }
   const img=new Image();img.src=url;await img.decode();if(stamp!==epoch||input.local&&(imports.heightfile||$('manual').checked))return;
   if(isHeight){
    if((file.type!=='image/png'&&!file.name.toLowerCase().endsWith('.png'))||
@@ -442,6 +498,7 @@ async function loadImage(input,isHeight){
    if(Math.abs(img.width/img.height-M[3]/M[4])>.005)throw Error('Image aspect ratio does not match this map.');
    background=img;
   }
+  if(isHeight)$('keepElevation').disabled=false;
   imports[input.id]=file;$('save').disabled=false;
    $('files').textContent='Loaded '+file.name;update();return true;
  }catch(e){if(stamp!==epoch)return;

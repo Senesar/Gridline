@@ -43,7 +43,7 @@ export async function start({port=8080,host='127.0.0.1',dir='.rooms' }={}){
    }
    if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end();
    const file=resolve(root,url.pathname==='/'?'index.html':'.'+decodeURIComponent(url.pathname));
-   if(!file.startsWith(root))return res.writeHead(403).end();
+   if(!file.startsWith(root)||file.includes('\0'))return res.writeHead(403).end();
    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.json':'application/json','.bin':'application/octet-stream'}[extname(file)];
    if(!type)return res.writeHead(404).end();
    const bytes=await readFile(file);

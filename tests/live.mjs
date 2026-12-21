@@ -19,7 +19,7 @@ function player(records=new Map()){
  const sessionStorage={getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
  const p=vm.createContext({matchMedia:()=>({matches:true,addEventListener(){}}),URL,sessionStorage,source:html,console,crypto,TextEncoder,TextDecoder,Response,Blob,atob,btoa,AbortSignal,
   fetch:(path,o)=>fetch(new URL(path,url),o),navigator:{onLine:true},addEventListener(){},requestAnimationFrame(){},
-  setTimeout(f,ms){if(f.name==="tick"&&([300,2000,4000,5000,15000,60000,8000,16000,32000].includes(ms)||ms===650||ms===600||ms===900||ms===6500||ms===1200)){p.tick=f;p.delay=ms}return 1}, clearTimeout(){}});
+  setTimeout(f,ms){if(f.name==="tick"&&([300,2000,4000,5000,15000,30000,60000,8000,16000,32000].includes(ms)||ms===650||ms===600||ms===900||ms===6500||ms===1200)){p.tick=f;p.delay=ms}return 1}, clearTimeout(){}});
  const run=s=>vm.runInContext(s,p);
  run(mock+';document.addEventListener=()=>{};');
  scripts.forEach(run);
@@ -107,6 +107,7 @@ try{
  a.p.fetch=realFetch;await a.p.tick();assert.equal(a.p.delay,5000);
  assert(a.run("$('retrySync').hidden && $('webStatus').textContent.includes('Synced')"));
  a.run('globalThis.clock=Date.now;Date.now=()=>clock()+90000');await a.p.tick();assert.equal(a.p.delay,15000);
+ a.run('Date.now=()=>clock()+130000');await a.p.tick();assert.equal(a.p.delay,30000);
  a.run('Date.now=clock');
  const edit=a.run("$('editCode').value"),view=a.run("$('viewCode').value");
  assert(edit&&view);

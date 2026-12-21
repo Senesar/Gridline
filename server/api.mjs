@@ -48,14 +48,22 @@ async function allowCreation(db,address){
  return false
 }
 export async function rooms(req,db,address='unknown'){
- if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'JSON POST required'},405);
+ if(req.headers.get('sec-fetch-site')==='cross-site')return reply({error:'Cross-site request denied'},403);
+ if(req.method!=='POST'||req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply({error:'JSON POST required'},405);
 
  try{
   if(+req.headers.get('content-length')>150000)return reply({error:'Scene too large'},413);
-  const raw=await req.text();if(Buffer.byteLength(raw)>150000)return reply({error:'Scene too large'},413);
+  const parts=[];let total=0;
+  if(req.body)for await(const part of req.body){
+   total+=part.byteLength;
+   if(total>150000)return reply({error:'Scene too large'},413);
+   parts.push(part)
+  }
+  const raw=Buffer.concat(parts,total).toString('utf8');
   const input=JSON.parse(raw);
   if(!input||typeof input!=='object')return reply({error:'Invalid request'},400);
   const {action,code,state,rev,identity,name,policy,pass,target,operation}=input;
+  if(!['create','join','leave','read','write','policy','close','rotate','moderate','extend','ping','undo','redo'].includes(action))return reply({error:'Unknown action'},400);
   if(['create','write'].includes(action)&&!validScene(state))return reply({error:'Invalid snapshot'},400);
   if(action==='create'){
    if(!accountName(name)||typeof pass!=='string'||pass.length<12||pass.length>128)return reply({error:'Enter a valid username and a 12–128 character player password.'},400);

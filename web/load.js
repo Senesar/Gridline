@@ -20,22 +20,29 @@ async function webTile(img,id,z,x,y){
   img.src=url
  }catch{scheduleDraw()}
 }
+const reloadTerrain=new Set();
 async function mapFetch(path){
  const failures=[];
  for(const root of [hosted.assetRoot||'',...(hosted.mirror?[hosted.mirror]:[])]){
   try{
-   const response=await fetch(root+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'default',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{})});
+   const url=root+path;
+   const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:reloadTerrain.has(url)?'reload':'default',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{})});
    if(!response.ok)throw Error('HTTP '+response.status);
    const expected=hosted.terrainHashes?.[path];
    if(!expected)return response;
    const bytes=await response.arrayBuffer();
    const sum=await crypto.subtle.digest('SHA-256',bytes);
    const hex=Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
-   if(hex!==expected)throw Error('Incorrect file');
+   if(hex!==expected){
+    reloadTerrain.add(url);
+    try{await (await caches.open('gridline-'+new URL('./',document.baseURI).pathname+'|data-v1')).delete(url)}catch{}
+    throw Error('Incorrect file')
+   }
+   reloadTerrain.delete(url);
    return new Response(bytes)
   }catch(e){
    failures.push((root===hosted.mirror?'CDN':root?'GitHub':'Local')+' · '+e.message);
-   try{await (await caches.open('gridline-'+new URL('./',document.baseURI).pathname+'|data-v1')).delete(root+path)}catch{}
+
   }
  }
  throw Error(failures.join(' / '))
