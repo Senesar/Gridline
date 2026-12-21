@@ -5,7 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -25,11 +25,12 @@ def check(browser, url, width, height, offline=False):
             # The web test must not depend on a third-party tile server.
             page.route('https://**/*',lambda route: route.abort())
         page.goto(url, wait_until='domcontentloaded',timeout=90000)
-        page.wait_for_function("typeof demo==='function' && document.querySelector('#map').options.length>0")
+        page.locator('#map option').first.wait_for(state='attached')
         if offline:
-            page.wait_for_function("preview.some(([image])=>image.naturalWidth>0) && !!heights",timeout=90000)
+            expect(page.locator('#terrain')).to_contain_text('Estimated terrain',timeout=90000)
+            assert page.evaluate('preview.some(([image])=>image.naturalWidth>0)')
             page.select_option('#map',index=22)
-            page.wait_for_function("!!heights?.pixels",timeout=60000)
+            expect(page.locator('#terrain')).to_contain_text('marnivka.png',timeout=60000)
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
         assert page.locator('#c').bounding_box()['height']>100
@@ -49,7 +50,7 @@ def check(browser, url, width, height, offline=False):
         page.keyboard.press('Escape')
         if not offline:
             page.reload(wait_until='domcontentloaded')
-            page.wait_for_function("document.querySelector('#labelMode').selectedIndex===1")
+            expect(page.locator('#labelMode')).to_have_value('Large text')
         assert not errors, errors
         print(browser.browser_type.name, width, height, 'offline' if offline else 'web', 'passed')
     finally:
@@ -67,7 +68,7 @@ if __name__=='__main__':
                 try:
                     for w,h in [(390,844),(820,1180),(1440,900)]:
                         check(browser,f'http://127.0.0.1:{server.server_port}/',w,h)
-                    if engine==pw.chromium:
+                    if engine.name=='chromium':
                         check(browser,Path(temp,'Gridline-24.html').as_uri(),1280,800,True)
                 finally:
                     browser.close()
