@@ -62,7 +62,10 @@ try{
  const realFetch=a.p.fetch;
  a.p.fetch=async()=>{throw Error('offline')};
  for(const delay of [2000,4000,8000,16000,32000,60000,60000]){await a.p.tick();assert.equal(a.p.delay,delay)}
+ assert(a.run("!$('retrySync').hidden"));
+ a.run("$('retrySync').onclick()");assert.equal(a.p.delay,300);
  a.p.fetch=realFetch;await a.p.tick();assert.equal(a.p.delay,5000);
+ assert(a.run("$('retrySync').hidden && $('webStatus').textContent.includes('Synced')"));
  a.run('globalThis.clock=Date.now;Date.now=()=>clock()+90000');await a.p.tick();assert.equal(a.p.delay,15000);
  a.run('Date.now=clock');
  const edit=a.run("$('editCode').value"),view=a.run("$('viewCode').value");
@@ -106,6 +109,13 @@ try{
  await b.p.tick();assert(b.run("$('addGun').disabled && gridViewer()"));
  await a.run("$('roomPolicy').value='open';$('setPolicy').onclick()");
  await b.p.tick();assert(!b.run("$('addGun').disabled || gridViewer()"));
+ await a.run("$('member').selectedIndex=0;$('member').onchange();$('modChoice').selectedIndex=3;$('modApply').onclick();$('actionForm').onsubmit({preventDefault(){}})");
+ await a.run("$('modChoice').selectedIndex=3;$('modApply').onclick();$('actionForm').onsubmit({preventDefault(){}})");
+ await b.p.tick();assert.equal(b.run("$('roomOpen').textContent"),"Room · host");
+ assert(a.run("$('endRoom').hidden"));
+ await b.run("$('rotateCodes').onclick();$('actionForm').onsubmit({preventDefault(){}})");
+ assert.notEqual(b.run("$('editCode').value"),edit);
+ await viewer.p.tick();assert.match(viewer.run("$('webStatus').textContent"),/Synced/);
  await a.run("$('leaveRoom').onclick();$('actionForm').onsubmit({preventDefault(){}})");
  assert(!a.run('gun().name'));
  if((await fetch(url+'data/detail/0/3/0-0.bin')).ok){

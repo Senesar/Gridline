@@ -74,10 +74,13 @@ export async function rooms(req,db,address='unknown'){
   const [id,key]=code.split('.');
   for(let attempt=0;attempt<4;attempt++){
    const found=await db.get(id);
-   const room=found?.data;
+   const room=found?.data&&{...found.data};
    if(!room||room.expires<=Date.now()||room.closed)return reply({error:'Room closed or expired'},410);
    const grant=Object.keys(room.grants).find(k=>same(room.grants[k],digest(key)));
-   if(!grant)return reply({error:'Invalid room code'},403);
+   // Retired invitations cannot authenticate a new login. Existing sessions
+   // remain bound to the exact invitation used at their last sign-in.
+   const bound=action!=='join'&&typeof identity==='string'&&identity.length===32&&room.accounts?.find(a=>a.session===digest(identity)&&a.invite===digest(key));
+   if(!grant&&!bound)return reply({error:'Invalid room code'},403);
    if(!room.accounts)return reply({error:'Please create a room using this release.'},410);
    const seq=(room.seq??room.rev)+1;
    const accounts=room.accounts.map(a=>({...a}));
@@ -87,11 +90,36 @@ export async function rooms(req,db,address='unknown'){
     return reply({error:auth.error},auth.status)
    }
    const user=auth?.account||(typeof identity==='string'&&identity.length===32&&accounts.find(a=>a.session===digest(identity)));
-   if(!user||user.grant!==grant||user.blocked)return reply({error:'Sign in again or contact the host.'},403);
+   if(!user||(!bound&&user.grant!==grant)||user.blocked)return reply({error:'Sign in again or contact the host.'},403);
+   if(auth)user.invite=digest(key);
+   const now=Date.now(),host=accounts.find(a=>roleOf(a)==='host');
+   const standby=accounts.find(a=>a.id===room.standby&&a.mod&&!a.blocked&&a.session);
+   const handoff=to=>{
+    Object.assign(host,{host:false,mod:true});
+    Object.assign(to,{host:true,mod:false,readonly:false});
+    room.standby=null;room.hostSeen=now;
+    room.players=room.players.map(p=>({...p,role:roleOf(accounts.find(a=>a.id===p.id)||p)}))
+   };
+   if(action==='read'&&user===standby&&now-(room.hostSeen??now)>=180000){
+    handoff(user);
+    if(!await db.update(id,found.etag,{...room,accounts,seq}))continue;
+    continue
+   }
+   if(user===host)room.hostSeen=action==='leave'?0:now;
    const role=roleOf(user),person=publicAccount(user),admin=['host','moderator'].includes(role);
    let players=presence({players:room.players.map(p=>({...p}))},person,action);
    const meta={players,owners:room.owners||{},policy:room.policy||'open',self:user.id,role,locked:!!room.locked};
-   if(admin)meta.accounts=accounts.map(publicAccount);
+   if(admin){meta.accounts=accounts.map(publicAccount);meta.standby=room.standby||null}
+   if(action==='rotate'){
+    if(role!=='host')return reply({error:'Permission denied'},403);
+    const grants={...room.grants},codes={};
+    for(const kind of ['editor','viewer']){
+     for(const a of accounts)if(a.grant===kind&&a.session&&!a.invite)a.invite=grants[kind];
+     const raw=token(18);grants[kind]=digest(raw);codes[kind]=id+'.'+raw
+    }
+    if(!await db.update(id,found.etag,{...room,grants,accounts,players,seq}))continue;
+    return reply({codes})
+   }
    if(action==='join'||action==='leave'){
     if(action==='leave')user.session=null;
     if(!await db.update(id,found.etag,{...room,accounts,players,seq}))continue;
@@ -100,13 +128,21 @@ export async function rooms(req,db,address='unknown'){
    if(action==='moderate'){
     if(!admin)return reply({error:'Permission denied'},403);
     let locked=room.locked;
-    if(['lock','unlock'].includes(operation)&&role==='host')locked=operation==='lock';
+    if(['transfer','standby','cancelStandby'].includes(operation)){
+     const to=accounts.find(a=>a.id===target);
+     if(role!=='host'||!to?.mod||to.blocked||to===user)return reply({error:'Permission denied'},403);
+     if(operation==='transfer'){
+      if(!to.session||!players.some(p=>p.id===target))return reply({error:'Moderator is offline'},409);
+      handoff(to)
+     }else room.standby=operation==='standby'?target:null
+    }else if(['lock','unlock'].includes(operation)&&role==='host')locked=operation==='lock';
     else if(!moderate(accounts,user,target,operation))return reply({error:'Permission denied'},403);
+    if(!accounts.some(a=>a.id===room.standby&&a.mod&&a.session&&!a.blocked))room.standby=null;
     players=players.flatMap(p=>{
      const a=accounts.find(v=>v.id===p.id);return a?.session?[{...publicAccount(a),seen:p.seen}]:[]
     });
     if(!await db.update(id,found.etag,{...room,accounts,players,locked,seq}))continue;
-    return reply({...meta,players,accounts:accounts.map(publicAccount),locked:!!locked})
+    return reply({...meta,role:roleOf(user),standby:room.standby,players,accounts:accounts.map(publicAccount),locked:!!locked})
    }
    // Ignore heartbeat timestamps when deciding whether the roster changed.
    if(action==='read'&&input.compact===true){
@@ -130,7 +166,7 @@ export async function rooms(req,db,address='unknown'){
    if(action==='write'){
     const restricted=role==='editor'&&meta.policy==='own';
     if(role==='editor'&&(meta.policy==='paused'||(restricted&&!person)))return reply({...snapshot,denied:true},409);
-    next.owners=assign(room.state,state,meta.owners,role==='host'?'host':person?.id||'legacy',restricted);
+    next.owners=assign(room.state,state,meta.owners,user.id,restricted);
     if(!next.owners)return reply({...snapshot,denied:true},409);
     next.state=state
    }

@@ -25,12 +25,12 @@ export async function login(accounts,grant,name,pass,locked){
  Object.assign(account,{session:digest(session),failures:0,retry:0});
  return {account,session}
 }
-export function roleOf(a){return a.grant==='host'?'host':a.mod?'moderator':a.readonly?'viewer':a.grant}
+export function roleOf(a){return (a.host??(a.grant==='host'))?'host':a.mod?'moderator':a.readonly?'viewer':a.grant==='host'?'editor':a.grant}
 export function publicAccount(a){return {id:a.id,name:a.name,role:roleOf(a),blocked:!!a.blocked,readonly:!!a.readonly,grant:a.grant}}
 export function moderate(accounts,actor,target,operation){
- const host=actor.grant==='host',a=accounts.find(x=>x.id===target);
- if(!a||a===actor||a.grant==='host'||!host&&(!actor.mod||a.mod))return false;
- if(operation==='promote'&&host&&a.grant==='editor'&&!a.blocked){a.mod=true;a.readonly=false}
+ const host=roleOf(actor)==='host',a=accounts.find(x=>x.id===target);
+ if(!a||a===actor||roleOf(a)==='host'||!host&&(!actor.mod||a.mod))return false;
+ if(operation==='promote'&&host&&a.grant!=='viewer'&&!a.blocked){a.mod=true;a.readonly=false}
  else if(operation==='demote'&&host)a.mod=false;
  else if(operation==='kick')a.session=null;
  else if(operation==='block'){a.session=null;a.blocked=true;a.mod=false}

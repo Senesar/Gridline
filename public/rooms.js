@@ -36,8 +36,19 @@
   const host=room.role==='host',admin=host||room.role==='moderator';
   $('moderation').hidden=!admin;$('lockRoom').hidden=!host;
   $('lockRoom').textContent=room.locked?'Allow registration':'Lock registration';
+  const previous=room.standby;
+  if(data.standby!==undefined)room.standby=data.standby;
+  const backup=admin&&room.accounts?.find(a=>a.id===room.standby);
+  $('standbyNote').textContent=backup?'Standby host · '+backup.name:'';
+  $('endRoom').hidden=!host;
+  if(!host)room.codes=null;
+  $('codes').hidden=!host;
+  $('editCode').value=room.codes?.editor||'Replace invitations to issue codes';
+  $('viewCode').value=room.codes?.viewer||'Replace invitations to issue codes';
+  $('hostCode').value=host?(room.self==='host'?room.code:room.codes?.editor||'Use the current editor invitation'):'';
+  $('roomInfo').textContent=M[0]+' · '+room.role+' · expires '+new Date(room.expires).toLocaleString();
   const members=admin?(room.accounts||[]).filter(a=>a.id!==room.self&&a.role!=='host'&&(host||a.role!=='moderator')):[];
-  if(!equal(members,room.members)){
+  if(changed||previous!==room.standby||!equal(members,room.members)){
    const selectedId=room.members?.[$('member').selectedIndex]?.id;
    room.members=members;
    options('member',members.map(a=>a.name+' · '+(a.blocked?'Blocked':a.role)));
@@ -65,30 +76,44 @@
   }catch(e){report(e.message)}finally{$('setPolicy').disabled=false}
  };
  globalThis.gridViewer=viewer;
- const actions={promote:'Grant moderator',demote:'Remove moderator',restrict:'Make read-only',restore:'Restore editing',kick:'Disconnect',block:'Block username',unblock:'Unblock username',lock:'Lock registration',unlock:'Allow registration'};
+ const actions={transfer:'Transfer host',standby:'Make standby host',cancelStandby:'Remove standby',promote:'Grant moderator',demote:'Remove moderator',restrict:'Make read-only',restore:'Restore editing',kick:'Disconnect',block:'Block username',unblock:'Unblock username',lock:'Lock registration',unlock:'Allow registration'};
  $('member').onchange=()=>{
   const a=room.members[$('member').selectedIndex],ops=[];
   if(a){
    if(a.blocked)ops.push('unblock');
    else{
-    if(a.grant==='editor'&&a.role!=='moderator')ops.push(a.readonly?'restore':'restrict');
+    if(a.grant!=='viewer'&&a.role!=='moderator')ops.push(a.readonly?'restore':'restrict');
     ops.push('kick','block');
-    if(room.role==='host'&&a.grant==='editor')ops.push(a.role==='moderator'?'demote':'promote')
+    if(room.role==='host'&&a.grant!=='viewer')ops.push(a.role==='moderator'?'demote':'promote')
+    if(room.role==='host'&&a.role==='moderator')ops.push('transfer',room.standby===a.id?'cancelStandby':'standby')
    }
   }
   room.ops=ops;options('modChoice',ops.map(k=>actions[k]));$('modApply').disabled=!ops.length
  };
  function manage(operation,a){
   const r=room;if(!r||!operation)return;
-  pageAction(actions[operation]+'?',a?a.name+' · '+a.role:'Existing accounts can still sign in.',actions[operation],async()=>{
+  pageAction(actions[operation]+'?',operation==='transfer'?a.name+' becomes host. You become a moderator.':a?a.name+' · '+a.role:'Existing accounts can still sign in.',actions[operation],async()=>{
    if(room!==r)return;
    try{const data=await request({action:'moderate',code:r.code,target:a?.id,operation});
-    if(room===r){roster(data);report('Room updated')}
+    if(room===r){roster(data);checkpoint();report('Room updated');schedule(300)}
    }catch(e){report(e.message)}
   })
  }
  $('modApply').onclick=()=>manage(room.ops[$('modChoice').selectedIndex],room.members[$('member').selectedIndex]);
  $('lockRoom').onclick=()=>manage(room.locked?'unlock':'lock');
+ $('rotateCodes').onclick=()=>{
+  const r=room;if(r?.role!=='host'||r.stopped)return;
+  pageAction('Replace both invitations?','Old editor and viewer codes will stop accepting logins. Connected players stay in the room.','Replace',async()=>{
+   if(room!==r||r.rotating)return;
+   r.rotating=true;
+   try{
+    const result=await request({action:'rotate',code:r.code});
+    if(room!==r||r.role!=='host')return;
+    r.codes=result.codes;
+    roster(r);checkpoint();report('Invitations replaced')
+   }catch(e){if(room===r)report(e.message)}finally{r.rotating=false}
+  })
+ };
  const ownOnly=()=>room?.role==='editor'&&room.policy==='own';
  function locked(kind,item){
   if(viewer())return true;
@@ -167,7 +192,7 @@
   if(!applying&&!room.stopped){
    checkpoint();
    if(!room.busy&&!room.failures&&!viewer()){
-    try{if(!equal(capture(),room.base))schedule(650)}catch{}
+    try{if(!equal(capture(),room.base)){report(navigator.onLine===false?'Offline · edits pending':'Edits pending');schedule(650)}}catch{}
    }
   }
   return true
@@ -177,17 +202,26 @@
   const r=room;if(!r||r.busy||r.stopped)return;
   r.busy=true;let delay=cadence(r);
   try{
-   if(r.expires<=Date.now()){forget();r.stopped=true;report('Expired · export or leave');return}
-   if(drag||context||pendingCopy||$('actionPanel').open){delay=1200;return}
+   if(r.expires<=Date.now()){forget();r.stopped=true;$('retrySync').hidden=$('codes').hidden=$('endRoom').hidden=true;report('Expired · export or leave');return}
+   if(drag||context||pendingCopy||$('actionPanel').open){
+    // Keep the host lease alive during long interactions without sending partial edits.
+    if(r.role==='host'&&Date.now()-(r.lastSync||0)>=60000){
+     const heartbeat=await request({action:'read',code:r.code,rev:r.rev,compact:true,version:r.version});
+     if(room!==r)return;
+     if(!heartbeat.unchanged)roster(heartbeat);
+     r.lastSync=Date.now()
+    }
+    delay=1200;return
+   }
    const local=capture(),write=!viewer()&&!equal(local,r.base);
-   if(write)checkRoom(local);
+   if(write){checkRoom(local);report('Syncing edits…')}
    const data=await request({action:write?'write':'read',code:r.code,rev:r.rev,compact:!write,version:write?undefined:r.version,state:write?local:undefined});
    if(room!==r)return;
-   r.failures=0;
+   r.lastSync=Date.now();r.failures=0;$('retrySync').hidden=true;
    if(!data.unchanged){roster(data);r.version=data.version}
    if(write||data.state){r.activity=Date.now();delay=cadence(r)}
    if(data.state){
-    if(busy()){delay=3000;return}
+    if(busy()){report('Update waiting');delay=3000;return}
     checkRoom(data.state);
     const merged=viewer()||data.denied?{state:data.state}:reconcile(r.base,capture(),data.state);
     apply(merged.state);r.base=data.state;r.rev=data.rev;
@@ -198,17 +232,24 @@
     if(!equal(capture(),local))delay=650
    }else if(viewer()&&!busy()&&!equal(capture(),r.base))apply(r.base);
    checkpoint();
-   report(data.denied?'Permission denied · shared scene restored':r.role+' · revision '+r.rev)
+   report(data.denied?'Permission denied · shared scene restored':!equal(capture(),r.base)?'Edits pending':'Synced · '+r.role+' · r'+r.rev)
   }catch(e){
    if(r!==room)return;
-   if([410,403].includes(e.status)){forget();r.stopped=true;r.role='viewer';controls(true);$('moderation').hidden=$('adminBox').hidden=true;report('Session ended · export or leave')}
+   if([410,403].includes(e.status)){forget();r.stopped=true;$('retrySync').hidden=$('codes').hidden=$('endRoom').hidden=true;r.role='viewer';controls(true);$('moderation').hidden=$('adminBox').hidden=true;report('Session ended · export or leave')}
    else{
+    $('retrySync').hidden=false;
     r.failures=Math.min(6,(r.failures||0)+1);
     delay=Math.min(60000,2000*2**(r.failures-1));
     report('Not synced · retrying in '+delay/1000+' s')
    }
   }finally{r.busy=false;if(room===r)schedule(delay)}
  }
+ function reconnect(){
+  if(!room||room.stopped||navigator.onLine===false)return;
+  if(!room.busy){report('Reconnecting…');schedule(300)}
+ }
+ $('retrySync').onclick=reconnect;
+ addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
  function controls(on){
   $('map').disabled=$('shareIn').disabled=$('clear').disabled=$('demo').disabled=on;
   for(const id of editControls)$(id).disabled=!!on&&viewer();
@@ -245,10 +286,7 @@
     }finally{applying=false}
    }
    resetMenu();choose(3);room.policy=null;roster(result);
-   $('codes').hidden=!codes;$('endRoom').hidden=room.role!=='host';
-   if(codes){
-    $('editCode').value=codes.editor;$('viewCode').value=codes.viewer;$('hostCode').value=codes.host
-   }
+   $('retrySync').hidden=true;
    $('roomInfo').textContent=M[0]+' · '+room.role+' · expires '+new Date(room.expires).toLocaleString();
    $('roomCode').value='';forget();checkpoint();
    report(restored.conflicts?'Recovered · conflicting edits kept from server':resume?'Rejoined · '+room.role:'Connected · '+room.role);schedule(resume?650:cadence(room))
@@ -281,8 +319,8 @@
  });
  for(const id of ['editCode','viewCode','hostCode'])$(id).onclick=e=>e.target.select();
  network();
- addEventListener('online',()=>{packets.clear();detailCache.clear();folders.clear();network();loadPreview();if(!heights&&!$('manual').checked){useBuiltIn();loadInstalledTerrain()}draw();schedule(300)});
- addEventListener('offline',()=>{clearTimeout(timer);if(room)report('Not synced · offline');else network()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(300);else if(room&&!room.busy&&!room.failures){try{if(equal(capture(),room.base))schedule(60000)}catch{}}});
+ addEventListener('online',()=>{packets.clear();detailCache.clear();folders.clear();network();loadPreview();if(!heights&&!$('manual').checked){useBuiltIn();loadInstalledTerrain()}draw();reconnect()});
+ addEventListener('offline',()=>{clearTimeout(timer);if(room&&!room.stopped)report('Not synced · offline');else network()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(room?.failures)reconnect();else schedule(300)}else if(room&&!room.busy&&!room.failures){try{if(equal(capture(),room.base))schedule(60000)}catch{}}});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{if(!room)badge.textContent='Web · cache unavailable'});
 })();

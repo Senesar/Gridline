@@ -1,4 +1,4 @@
-# Gridline 0.24 · Arma Reforger
+# Gridline 0.25 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
@@ -101,7 +101,7 @@ Start a new room after upgrading. Older rooms cannot be resumed. Export a map bl
 
 Names are case-insensitive and reserved on first use for this 12-hour room only. Up to 64 names can be claimed. Rejoining needs the same type of invitation. There is no password reset. A fresh login replaces the previous login. Leave signs out. Same-tab recovery stores a bearer token and invitations when enabled. It does not store the player password.
 
-Under Sessions select a player, choose an action and confirm. The host can promote editors or demote moderators, lock new registrations and change global editor permissions. Moderators can edit all markers and wind, restrict or restore ordinary editors, disconnect players and block or unblock regular accounts. They cannot act on other moderators or the host. Disconnect allows a new login. Blocking disables the username. Lock registration after the expected players arrive to prevent new claims. A compromised invitation should be retired by closing the room.
+Under Sessions select a player, choose an action and confirm. The host can promote editors or demote moderators, lock new registrations and change global editor permissions. Moderators can edit all markers and wind, restrict or restore ordinary editors, disconnect players and block or unblock regular accounts. They cannot act on other moderators or the host. Disconnect allows a new login. Blocking disables the username. Lock registration after the expected players arrive to prevent new claims. Replace compromised invitations and disconnect or block unwanted players.
 
 ## Direct visibility
 
@@ -124,3 +124,13 @@ The Netlify overview uses level 2 from the same ArmaMapsTiles revision as the zo
 ### Build 24.3 · Public creation
 
 Anyone can create a room with a username and personal password. The creator is the host for that room only. Existing rooms keep their codes, roles and expiration. Other players still need invitations. The API accepts five valid creation attempts per network address in each fixed ten-minute window. A shared network shares this allowance. The portable server uses its socket peer, so a reverse proxy can pool users. Joining and normal synchronization do not consume this allowance.
+
+## 0.25 · Host handoff and reconnection
+
+In Sessions, promote an editor to moderator. Select that moderator and choose Transfer host for an immediate handoff, or Make standby host for automatic migration. Review and confirm. The former host becomes a moderator and the standby assignment clears. Marker ownership stays with each account.
+
+Only the designated standby can take over automatically, on its next sync after the host leaves or goes three minutes without a recorded check-in. A suspended browser can trigger this timeout. With no standby the host keeps the role. Use Remove standby to cancel. The original creator still signs in with the private creator code. Other players, including a transferred host, use their original invitation type and password.
+
+Replace invitations generates fresh editor and viewer codes. Existing sessions stay connected. Old invitations cannot start new sessions. A new host can issue codes this way even if previous codes are unavailable. Block or disconnect unwanted accounts separately.
+
+The map status shows pending changes, synchronization, retry delays and successful revisions. Reconnection retries automatically after temporary failures and when the browser returns online. Retry sync in Sessions bypasses the wait. Expired rooms and revoked sessions require leaving or signing in again. Export unsent edits before leaving.

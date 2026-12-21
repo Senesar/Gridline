@@ -50,3 +50,41 @@ await send({...host,action:'write',state:invalid,rev:1},400);
 await send({...host,action:'write',state:{...state,unknown:1},rev:1},400);
 assert.deepEqual(data.state,state);
 console.log('Room login, credential handling, throttling, moderator boundaries, validation and session invalidation passed')
+
+// Host authority follows the account. Credentials and marker IDs never move.
+const successor=editor(c);
+await send({...successor,action:'rotate'},403);
+await admin(host,'standby',returning.self,403);
+await admin(host,'standby',c.self);
+assert.equal((await send({...successor,action:'read'})).role,'moderator');
+await admin(host,'cancelStandby',c.self);
+assert.equal(data.standby,null);
+await admin(host,'standby',c.self);
+data.hostSeen=Date.now()-181000;
+assert.equal((await send({...editor(returning),action:'read'})).role,'editor');
+assert.equal((await send({...successor,action:'read'})).role,'host');
+await send({...host,action:'close'},403);
+await send({...host,action:'rotate'},403);
+assert.equal((await send({...host,action:'read'})).role,'moderator');
+const rotated=await send({...successor,action:'rotate'});
+assert(!rotated.codes.host);
+for(const key of ['editor','viewer']){
+ assert.notEqual(rotated.codes[key],created.codes[key]);
+ await join('Fresh',{code:created.codes[key]},403)
+}
+assert.equal((await send({...editor(returning),action:'read'})).role,'editor');
+// The rotation response could be lost. Retry from the original session.
+assert.equal((await send({...successor,action:'read'})).role,'host');
+Object.assign(rotated,await send({...successor,action:'rotate'}));
+assert.equal((await send({...successor,action:'read'})).role,'host');
+const next=successor;
+await admin(next,'transfer','host');
+assert.equal((await send({...host,action:'read'})).role,'host');
+await send({...next,action:'close'},403);
+await admin(host,'unlock');
+assert.equal((await join('Fresh',{code:rotated.codes.viewer})).role,'viewer');
+await admin(host,'standby',c.self);
+await send({...host,action:'leave'});
+assert.equal((await send({...next,action:'read'})).role,'host');
+assert.deepEqual(data.state,state);
+console.log('Standby, handoff, invite rotation and active sessions passed')
