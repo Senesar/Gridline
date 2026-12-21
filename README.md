@@ -1,0 +1,110 @@
+# Gridline 0.23 · Arma Reforger
+
+Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
+
+Gridline runs as a Netlify site, a portable Node service, an ordinary static site or a standalone HTML file. The map renderer and calculator run in the browser. Rooms are optional. No account is needed to use the calculator.
+
+## Install the map files
+
+The source package includes a prebuilt public directory, 40 overview maps, Dunaj relief, 29 PNG heightmaps and nine fallback grids, with seven overlapping maps. To enable full detail, extract BOTH Gridline-16-Maps-A.zip and Gridline-16-Maps-B.zip directly into public. The result should include public/data/detail/0/3/0-0.bin. Keep the original public/data/manifest.json. These packs are separate from the original standalone Maps folder.
+
+Before publishing, confirm redistribution rights for any map or mod assets you host. The repository should remain private until then. A private repository does not automatically make the deployed site private.
+
+## Preview on Windows
+
+Install Node.js 22 or later. Extract the project and double-click Preview.cmd. Open the address shown in the terminal. Use the temporary passphrase shown there to create a room. For a second player on the same computer, use another browser profile. This local preview binds to loopback only.
+
+## Netlify with rooms
+
+1. Put the extracted project in its own Git repository. Keep netlify.toml and package.json at the repository root. Commit public/data, including the optional detail packs if desired. No API keys or room data belong in Git.
+2. Import the repository into Netlify. Use the root as base, python3 build.py as the build command, public as the publish directory, and netlify/functions as the Functions directory. These values are in netlify.toml. Netlify installs the Blobs package from package.json.
+3. In site environment variables set GRIDLINE_HOST_KEY to a long random passphrase, available to Functions in production. Do not put it in build.py, the client bundle or public. A missing key disables rooms. Leave it unset for preview contexts unless intentionally testing with separate data.
+4. Deploy. Open the HTTPS URL, inspect the map and create a test room. Verify a second browser can join as viewer and an editor can update a marker. Test Close for everyone. Confirm the scheduled expiry function runs. Limit access and review billing and request limits before inviting a large group.
+
+A manual static upload of public alone does not install Functions. For large maps, use the Git workflow or Netlify CLI from the project root. With the CLI installed, run npm install, netlify login, netlify init or netlify link, then netlify deploy --build for a preview. Run netlify deploy --build --prod only when ready to publish. Do not upload this entire repository as static files.
+
+## If Netlify becomes unavailable
+
+- **Any static host** can serve public over HTTPS. The calculator and text sharing work independently. Sessions require the room API. No cross-origin API is needed.
+- **Another host with Node 22+** can run the same site and rooms with no npm packages. Use a single persistent process. From the repository root set GRIDLINE_HOST_KEY in your host's secrets, HOST to 0.0.0.0 and PORT to the upstream port. Run node server/local.mjs. Use an HTTPS reverse proxy or a managed HTTPS host. Keep .rooms on a private writable persistent volume. Serve only public. Never expose the project root, logs or .rooms. This implementation is single-instance. For multiple instances implement the atomic storage interface in server/api.mjs with a shared database.
+- **No hosting** is required for Gridline-23.html. Keep it alongside the original Maps and Terrain directories. It does not use the web tile packs or the room API. The separate offline ZIP provides Terrain. The two builds can exchange GL1 text snapshots.
+- Browser storage is specific to an origin. Before switching domains or retiring a provider, export each important map using Share map → Full map. Import into the replacement site. When replacing a fresh workspace, check Replace entire map and review before confirming. If an open room loses its connection, export before leaving or closing the tab. Room codes and live state do not automatically transfer between servers. Start a new room from the imported snapshot.
+- Keep a copy of this release and both map packs outside your hosting provider. A service worker is a convenience for visited areas, not a permanent backup.
+
+## Session behavior and limits
+
+Sessions → Create room publishes the current game scene to the configured server. Editor access defaults to full editing. Hosts can restrict it under Sessions. Send viewers the viewer code only. Keep the host recovery code private. Only the host can close a room. Host recovery requires the original host username and room password and reopens host controls, so keep the original invitations as well. Treat room codes like passwords. Accounts last for the room lifetime. Close the room and create a fresh one if a code is exposed.
+
+The browser polls about every four seconds when idle in a visible tab, less frequently in a hidden tab. Edits are batched. Read the sync indicator before leaving. Different marker edits merge by stable IDs. If two players edit the same marker from the same revision, the server's accepted edit wins. Local camera and selection are independent. Leaving restores the pre-session copy. Shared data includes all friendly markers. The server stores room data for up to 12 hours of access. Expired data is removed by hourly cleanup. Neither server is an encrypted messaging service.
+
+If the service is down, keep using local maps and Share map. Offline maps saves a selected overview and terrain with optional full detail. Otherwise only visited files are cached. App updates preserve map data, but browsers can evict it. A service-worker update takes effect after older tabs close. There is no automatic failover. Everyone in the room can see all shared markers.
+
+## Maintenance and tests
+
+Use Python 3.10+ and Node 22+. Run from the repository root.
+
+    python3 build.py --offline
+    node tests/smoke15.js
+    node tests/check15.cjs
+    node tests/live.mjs
+    node tests/netlify.mjs
+    python3 tests/assets.py
+
+build.py writes public/index.html, scripts and the service worker. It never changes public/data. The offline option also reconstructs Gridline-23.html. Edit src for shared behavior, web for browser transport and caching, server for the common room API, and netlify/functions for the provider adapter. Bump the asset revision in build.py when changing map data. import_assets.py is for rebuilding base map assets from a combined original 0.15 source and terrain directory only.
+
+The tests use simulated browser surfaces, a real local HTTP server and temporary room files. Run a live HTTPS deployment test before treating the Netlify environment as verified.
+
+## Build 18
+
+Sessions offers recovery after a same-tab reload. The browser keeps the session code, host invitations when applicable, personal scene and pending edits in session storage. Disable recovery on shared devices. Leave or Forget clears the saved entry. Server changes win conflicts. Closing the tab can lose pending edits.
+
+Long-press for 550 ms to open map actions on touchscreens. Drag beyond eight pixels to move instead. The offline HTML uses the existing local map folders. Hosted offline downloads require HTTPS or localhost and a controlling service worker. Stop retains completed files. Retry skips saved files.
+
+Run node tests/cache.mjs for cache migration and download paths. When replacing map data, change the data-v1 namespace in both web/storage.js and web/sw.js and restrict migration to compatible versions.
+
+## Build 19
+
+Controls collapses the desktop sidebar. On screens up to 850 pixels wide, use Controls to open a drawer and Back to map or Escape to dismiss it. Workspaces saves named snapshots in local browser storage. Opening a snapshot requires leaving any active room. Share map remains the portable backup. File URLs may have separate storage for each filename, so export before upgrading or moving a local HTML file.
+
+## Build 20
+
+Offline maps shows the selected download's file count and remaining data. Selected and total map estimates use original file sizes, excluding browser overhead. Browser site usage includes other data on the origin. Detail removal retains overview and elevation files. Removal affects only the selected map in Gridline's map cache. Browser HTTP caches and open tabs may retain copies. Viewing the area online can cache it again.
+
+The build refreshes web/sizes.json from available map assets and preserves entries for optional packs. Keep it in source control. The local HTML uses bundled and neighboring files and has no browser download manager.
+
+## Builds 21 and 22 · Rooms and portable hosting
+
+Enter a callsign before creating or joining a room. The Sessions panel lists up to 64 recently active identities and marker counts. It shows the owners of the selected gun and point. Names are display labels and can repeat. Presence refreshes about every 30 seconds and expires after 90 seconds without contact. A disconnect may remain listed until expiry. Keep the host recovery code private.
+
+Choose editor permissions under Sessions and select Apply permissions.
+
+- All markers and wind is the default. New markers retain their creator even when others edit them.
+- Own markers only lets editors add markers and change or delete those they created. The host and moderators control wind and can edit every marker. Markers present at creation belong to the host.
+- View only pauses editor changes while the host and moderators retain control. Viewer invitations always remain read-only.
+
+Permissions apply to everyone using the editor invitation. The server rejects unauthorized changes. A rejected batch restores the shared scene, so wait for synchronization before changing the policy. Same-tab recovery retains the player's identity. Signing in with the same account restores ownership. The host can manage markers left by departed players. Close and recreate the room to invalidate shared invitations.
+
+### Moving to a container host
+
+Extract the optional detail packs into public/data before building. Run these commands from the project root with GRIDLINE_HOST_KEY already set in the environment.
+
+    docker build -t gridline:0.23 .
+    docker run --rm --name gridline -p 127.0.0.1:8080:8080 -e GRIDLINE_HOST_KEY -v gridline-rooms:/rooms gridline:0.23
+
+Use an HTTPS reverse proxy for remote access. The image serves the prebuilt public directory. Run python3 build.py first after editing sources. Use one running instance per room volume. For direct Node hosting, GRIDLINE_ROOM_DIR selects a private persistent directory outside public. Restart with the same volume to retain unexpired rooms. No provider-to-provider database migration is included.
+
+Run node tests/stress.mjs for 12 concurrent simulated editors, permission enforcement and restart recovery. The workflow also checks the hosted scripts, offline interface, cache and simulated Netlify storage.
+
+## 0.23 · Session accounts and moderation
+
+Start a new room after upgrading. Older rooms cannot be resumed. Export a map block on the old build before switching. Use HTTPS for remote play. A room creator enters a username, a unique room password and the server creation passphrase. Everyone else enters their invitation, username and room password. Never send your player password with the invitation.
+
+Names are case-insensitive and reserved on first use for this 12-hour room only. Up to 64 names can be claimed. Rejoining needs the same type of invitation. There is no password reset. A fresh login replaces the previous login. Leave signs out. Same-tab recovery stores a bearer token and invitations when enabled. It does not store the player password.
+
+Under Sessions select a player, choose an action and confirm. The host can promote editors or demote moderators, lock new registrations and change global editor permissions. Moderators can edit all markers and wind, restrict or restore ordinary editors, disconnect players and block or unblock regular accounts. They cannot act on other moderators or the host. Disconnect allows a new login. Blocking disables the username. Lock registration after the expected players arrive to prevent new claims. A compromised invitation should be retired by closing the room.
+
+## Direct visibility
+
+Select a gun and a point and open Line of sight. Optic and point heights are above the terrain at each endpoint. The editable defaults are 1.5 m. The straight profile samples about once per meter, capped at 32,768 intervals. Accuracy depends on the source grid. A missing sample produces an unknown result. This is separate from the projectile model.
+
+The shipped maps have no canopy or building layer. To approximate a stand of trees, click the profile at the desired distance, enter a radius and height, then add the area. A solid circular canopy is tested against the line. Tree areas persist per map in local browser storage and are excluded from shared scenes. No obstruction detected does not guarantee visibility in game.
