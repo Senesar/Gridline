@@ -1,22 +1,31 @@
-# Gridline 0.28 · Arma Reforger
+# Gridline 0.29 · Arma Reforger
 
 Map labels and gun cards round azimuth, elevation, flight time and target range for display only. The per-gun angle setting chooses which unit appears first. Wind direction always uses degrees.
 
 Gridline runs as a Netlify site, a portable Node service, an ordinary static site or a standalone HTML file. The map renderer and calculator run in the browser. Rooms are optional. No account is needed to use the calculator.
 
-## Install the map files
+## Quick start
 
-The source package includes a prebuilt public directory, 40 overview maps, Dunaj relief, 29 PNG heightmaps and nine fallback grids, with seven overlapping maps. By default, web builds request only visible high-resolution JPEG tiles directly from [ArmaMapsTiles](https://github.com/ArmaMapTiles/ArmaMapsTiles) at a pinned revision. The default build omits the bulk map download manager. Overview images, heightmaps, app files and room traffic still use the hosting service. For a self-contained host with the download manager, extract BOTH Gridline-16-Maps-A.zip and Gridline-16-Maps-B.zip directly into public. The result should include public/data/detail/0/3/0-0.bin. Keep the original public/data/manifest.json. These packs are separate from the original standalone Maps folder.
+| Goal | Start here |
+| --- | --- |
+| Play offline | Download the ZIP from [Releases](https://github.com/Senesar/Gridline/releases/latest), extract it, then open Gridline-24.html. Keep Terrain beside it. |
+| Run a local preview | With Node 22 or newer, run `npm start` from the extracted source folder. Open http://127.0.0.1:8080. On Windows, Preview.cmd opens the same service. |
+| Host public rooms | Connect this repository to Netlify using the settings below. |
+| Move a scene to another device | Use Share map → Copy map block. Open Share map on the destination, import the block, and review the proposed changes. |
 
-Before publishing, confirm redistribution rights for any map or mod assets you host. The repository should remain private until then. A private repository does not automatically make the deployed site private.
+The **24** in the download filename is retained for compatibility. Check the footer for the build number. The single HTML includes overviews and nine elevation grids. The ZIP adds 29 PNG files, bringing the combined coverage to 31 of 41 maps. Neither download includes the full-resolution Maps folder. Existing high-resolution files can be reused.
 
-## Preview on Windows
+Before replacing a folder, export important scenes. Extract the update into a separate folder. Keep your original copy until you have checked your maps and imports. The ZIP includes SHA256SUMS for checking extracted files. On Linux, run `sha256sum -c SHA256SUMS` inside the extracted directory.
 
-Install Node.js 22 or later. Extract the project and double-click Preview.cmd. Open the address shown in the terminal. For a second player on the same computer, use another browser profile. This local preview binds to loopback only.
+## Map files and bandwidth
+
+The standard web build serves overviews and elevation from its own host and loads visible detail from [ArmaMapsTiles](https://github.com/ArmaMapTiles/ArmaMapsTiles). The Netlify build keeps map data off Netlify and uses pinned GitHub assets with fallback routes. For fully local detail, extract both existing Gridline-16-Maps-A.zip and Gridline-16-Maps-B.zip into public and run `python3 build.py`. Keep public/data/manifest.json. Confirm public/data/detail/0/3/0-0.bin exists before enabling offline downloads.
+
+Confirm redistribution rights for map and mod assets before republishing them.
 
 ## Netlify with rooms
 
-1. Put the extracted project in its own Git repository. Keep netlify.toml and package.json at the repository root. Commit public/data, including the optional detail packs if desired. No API keys or room data belong in Git.
+1. Put the extracted project in its own Git repository. Keep netlify.toml and package.json at the repository root. Keep the checked-in public/data files. Leave the optional detail packs out of Netlify builds. No API keys or room data belong in Git.
 2. Import the repository into Netlify. Use the root as base, python3 build.py --netlify as the build command, dist as the publish directory, and netlify/functions as the Functions directory. These values are in netlify.toml. Netlify installs the Blobs package from package.json.
 3. Room creation is public. No server passphrase is required. Any previous GRIDLINE_HOST_KEY value is ignored and can be removed.
 4. Deploy. Open the HTTPS URL, inspect the map and create a test room. Verify a second browser can join as viewer and an editor can update a marker. Test Close for everyone. Confirm the scheduled expiry function runs. Limit access and review billing and request limits before inviting a large group.
@@ -43,20 +52,21 @@ If the service is down, keep using local maps and Share map. With local detail p
 
 Use Python 3.10+ and Node 22+. Run from the repository root.
 
+    npm test
     python3 build.py --offline
+    python3 tests/assets.py
+    node tests/cache.mjs
     node tests/smoke15.js
     node tests/check15.cjs
-    node tests/live.mjs
-    node tests/netlify.mjs
-    node tests/protocol.mjs
-    node tests/accounts.mjs
-    node tests/recovery.mjs
-    node tests/stress.mjs
-    python3 tests/assets.py
+    python3 package_offline.py
+    python3 build.py --netlify
+    node tests/delivery.mjs
 
 build.py writes public/index.html, scripts and the service worker. It never changes public/data. The offline option also reconstructs Gridline-24.html. Edit src for shared behavior, web for browser transport and caching, server for the common room API, and netlify/functions for the provider adapter. Bump the asset revision in build.py when changing map data. import_assets.py is for rebuilding base map assets from a combined original 0.15 source and terrain directory only.
 
-The tests use simulated browser surfaces, a real local HTTP server and temporary room files. Run a live HTTPS deployment test before treating the Netlify environment as verified.
+The Node tests use simulated browser surfaces, a real local HTTP server and temporary room files. The extended run uses `GRIDLINE_ROUNDS=30 node tests/stress.mjs` in a POSIX shell. It tests 360 concurrent edits across 12 editors and checks marker ownership after a restart.
+
+After packaging, run `python3 tests/browser.py` with Playwright and its Chromium, Firefox and WebKit browsers installed. The checks use three viewport sizes and an extracted offline ZIP in Chromium. They do not test physical devices or production infrastructure. Check the deployed site separately with two browser profiles before treating a release as production verified.
 
 ## Build 18
 

@@ -1,1 +1,13 @@
-{"name":"gridline","private":true,"version":"0.28.0","scripts":{"build":"python3 build.py","start":"node server/local.mjs","test":"node tests/live.mjs"},"dependencies":{"@netlify/blobs":"^10.0.0"}}
+{
+  "name": "gridline",
+  "private": true,
+  "version": "0.29.0",
+  "scripts": {
+    "build": "python3 build.py",
+    "start": "node server/local.mjs",
+    "test": "node tests/protocol.mjs && node tests/accounts.mjs && node tests/live.mjs && node tests/netlify.mjs && node tests/recovery.mjs && node tests/sight.mjs && node tests/stress.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
+}

@@ -51,6 +51,35 @@ try{
  await shutdown();await boot();
  const restored=await read(people[0]);assert.deepEqual(restored.state,own);assert.equal(restored.policy,'own');
  assert.equal(restored.self,r.self);
+ // Every round starts from one common revision. Each editor retries its own
+ // rename against the newest revision until the server accepts it.
+ const rounds=Number(process.env.GRIDLINE_ROUNDS||5);
+ assert(Number.isInteger(rounds)&&rounds>=1&&rounds<=100);
+ let conflicts=0;
+ for(let round=1;round<=rounds;round++){
+  const baseline=await read(people[0]);
+  await Promise.all(people.map(async(p,i)=>{
+   const row=structuredClone(baseline.state.points.find(([id])=>id===ids[i]));
+   row[1][2]='Editor '+i+' round '+round;
+   let rev=baseline.rev;
+   for(let retry=0;retry<50;retry++){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({...p,protocol:1,action:'write',rev,delta:{points:[row]}})});
+    const result=await response.json();
+    if(response.ok)return;
+    assert.equal(response.status,409);assert(!result.denied);
+    conflicts++;rev=result.rev??(await read(p)).rev
+   }
+   assert.fail('No progress on round '+round+' for '+i)
+  }));
+  if(round===Math.ceil(rounds/2)){await shutdown();await boot()}
+  const synced=await read(people[0]);
+  assert.equal(synced.rev,baseline.rev+people.length);
+  assert.deepEqual(synced.owners,restored.owners);
+  assert.equal(synced.state.points.length,13);
+  ids.forEach((id,i)=>assert.equal(synced.state.points.find(([k])=>k===id)[1][2],'Editor '+i+' round '+round));
+ }
+ console.log(rounds*people.length,'partial edits survived concurrent writes and restart, conflicts retried:',conflicts);
  await post({...admin,policy:'paused'});
  const paused=await read(people[0]);assert((await write(people[0],paused,state,409)).denied);
  await write({code:codes.host,identity},paused,state);
