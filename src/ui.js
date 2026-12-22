@@ -112,11 +112,20 @@ function draw(){
  axisLabels.unshift(['↑ N   '+step+' m grid',10,10,136]);layoutMap(g,w,h);g.restore()
 }
 let preview=[];
-function loadPreview(){
- const i=maps.indexOf(M);preview=[];detailCache.clear();probeFolder(M);
+function loadPreview(recover=false){
+ const i=maps.indexOf(M),previous=preview;
+ preview=[];
+ if(recover){
+  // Keep decoded and pending images visible across connection changes.
+  for(const [url,img] of detailCache)if(img.complete&&!img.naturalWidth)detailCache.delete(url);
+  if(folders.get(M)===null)folders.delete(M);
+ }else detailCache.clear();
+ probeFolder(M);
  if(i===40){$('expected').textContent='Dunaj · 2177 × 2177';return}
  let w=M[3],h=M[4];while(Math.max(w,h)>1024){w=Math.ceil(w/2);h=Math.ceil(h/2)}
  for(let x=0;x<w;x+=256)for(let y=0;y<h;y+=256){
+  const old=recover&&previous[preview.length];
+  if(old&&(!old[0].complete||old[0].naturalWidth)){preview.push(old);continue}
   const img=new Image();img.onload=()=>{if(M===maps[i])scheduleDraw()};
   if(hosted?.assetRoot){
    img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';

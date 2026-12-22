@@ -441,7 +441,7 @@
  });
  for(const id of ['editCode','viewCode','hostCode'])$(id).onclick=e=>e.target.select();
  network();
- addEventListener('online',()=>{packets.clear();detailCache.clear();folders.clear();network();loadPreview();if(!heights&&!$('manual').checked){useBuiltIn();loadInstalledTerrain()}draw();reconnect()});
+ addEventListener('online',()=>{network();loadPreview(true);if(!heights&&!builtIn&&!terrainPending.has(epoch)&&!$('manual').checked){useBuiltIn();loadInstalledTerrain()}draw();reconnect()});
  addEventListener('offline',()=>{clearTimeout(timer);if(room&&!room.stopped)report('Not synced · offline');else network()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(room?.failures)reconnect();else schedule(300)}else if(room&&!room.busy&&!room.failures){try{if(equal(capture(),room.base))schedule(60000)}catch{}}});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{if(!room)badge.textContent='Web · cache unavailable'});
