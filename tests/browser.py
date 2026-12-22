@@ -65,6 +65,18 @@ def check(browser, url, width, height, offline=False):
         assert page.locator('#c').bounding_box()['height']>100
         if width<1000 and browser.browser_type.name=='chromium':
             check_pinch(page)
+        if width<=850:
+            controls = page.locator('#toggleControls')
+            assert controls.bounding_box()['height'] >= 44
+            controls.tap()
+            expect(page.locator('#closeControls')).to_be_focused()
+            for selector in ['#mapPanel', '#appHeader']:
+                assert page.locator(selector).evaluate('el => el.inert')
+            page.keyboard.press('Escape')
+            expect(controls).to_be_focused()
+            expect(page.locator('#sidebar')).to_be_hidden()
+            for selector in ['#mapPanel', '#appHeader']:
+                assert not page.locator(selector).evaluate('el => el.inert')
         button=page.locator('#findMarkers')
         if width<1000:
             button.tap()

@@ -204,6 +204,7 @@ $('undoShare').onclick=()=>{
   const modal=!!small?.matches&&open;
   $('shade').hidden=!modal;
   $('mapPanel').inert=modal;
+  $('appHeader').inert=modal;
   if(modal)$('closeControls').focus();
  }
  const reset=()=>controls(!small?.matches&&!folded);
