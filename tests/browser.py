@@ -1,5 +1,7 @@
 """Run real browser checks against a loopback-only server and an extracted offline ZIP."""
 import functools
+import secrets
+import subprocess
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -56,6 +58,63 @@ def check(browser, url, width, height, offline=False):
     finally:
         context.close()
 
+def check_reconnect(browser):
+    """Two isolated browser profiles and the real portable room service."""
+    with TemporaryDirectory() as db:
+        command = """import {start} from './server/local.mjs';
+const server=await start({port:0,dir:process.argv[1]});
+console.log(server.address().port);"""
+        server = subprocess.Popen(['node','--input-type=module','-e',command,db],
+                                  stdout=subprocess.PIPE,text=True)
+        clients=[]
+        try:
+            url=f'http://127.0.0.1:{int(server.stdout.readline())}/'
+            for name in ('Host','Editor'):
+                page=browser.new_page(service_workers='block',viewport={'width':1440,'height':900})
+                clients.append(page)
+                page.route('https://**/*',lambda route: route.abort())
+                page.goto(url,wait_until='domcontentloaded')
+                page.evaluate('demo()')
+                page.click('#roomOpen')
+                page.fill('#playerName',name)
+                page.fill('#playerPass',secrets.token_urlsafe(20))
+                if name=='Host':
+                    page.click('#createRoom')
+                    page.locator('#editCode').wait_for()
+                    invitation=page.input_value('#editCode')
+                else:
+                    page.fill('#roomCode',invitation)
+                    page.click('#joinRoom')
+                expect(page.locator('#roomActive')).to_be_visible()
+                expect(page.locator('#playerPass')).to_have_value('')
+                page.keyboard.press('Escape')
+            host,editor=clients
+            editor.context.set_offline(True)
+            expect(editor.locator('#webStatus')).to_contain_text('offline')
+            editor.fill('#pointName','Local edit')
+            host.fill('#gunNameField','Remote edit')
+            expect(host.locator('#webStatus')).to_contain_text('r2',timeout=15000)
+            editor.context.set_offline(False)
+            expect(editor.locator('#gunNameField')).to_have_value('Remote edit',timeout=25000)
+            expect(host.locator('#pointName')).to_have_value('Local edit',timeout=25000)
+            editor.reload(wait_until='domcontentloaded')
+            editor.click('#roomOpen')
+            editor.click('#resumeRoom')
+            expect(editor.locator('#roomActive')).to_be_visible()
+            editor.keyboard.press('Escape')
+            expect(editor.locator('#pointName')).to_have_value('Local edit')
+            expect(editor.locator('#gunNameField')).to_have_value('Remote edit')
+            host.click('#roomOpen')
+            host.click('#endRoom')
+            host.click('#actionSave')
+            expect(editor.locator('#webStatus')).to_contain_text('Session ended',timeout=25000)
+            print('Two-browser room, offline conflict recovery, reload and closure passed')
+        finally:
+            for page in clients:
+                page.close()
+            server.terminate()
+            server.wait(timeout=10)
+
 if __name__=='__main__':
     handler=functools.partial(Quiet,directory='public')
     with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, TemporaryDirectory() as temp, sync_playwright() as pw:
@@ -69,6 +128,7 @@ if __name__=='__main__':
                     for w,h in [(390,844),(820,1180),(1440,900)]:
                         check(browser,f'http://127.0.0.1:{server.server_port}/',w,h)
                     if engine.name=='chromium':
+                        check_reconnect(browser)
                         check(browser,Path(temp,'Gridline-24.html').as_uri(),1280,800,True)
                 finally:
                     browser.close()
