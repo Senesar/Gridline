@@ -60,9 +60,9 @@ body:has(article.expanded){overflow:hidden}
 .bar button.active,.bar button.active:hover{background:#abebda;color:#12272a;border-color:#abebda}
 button:hover{filter:brightness(1.2)}button:focus-visible,select:focus-visible{outline:2px solid #baf0df;outline-offset:2px}
 #cards:not(:empty),#mapStatus,#gridTip{background:#143038b8;backdrop-filter:blur(2px);text-shadow:0 1px 3px #09151e}
-#noGrid:not([hidden]){display:grid;place-items:center;position:absolute;inset:0;width:100%;height:100%;border:none;background:#0d1e29a6;z-index:15;border-radius:0;white-space:normal}
+#noGrid:not([hidden]){display:grid;place-items:center;position:absolute;inset:0;width:100%;height:100%;border:none;background:#0d1e29a6;z-index:15;border-radius:0;white-space:normal;overflow:auto;overscroll-behavior:contain;align-items:safe center}
 #noGrid[hidden]{display:none}
-#noGrid>span{display:grid;gap:12px;background:#162b32e3;border:1px solid #c59a5a;padding:24px;max-width:385px;border-radius:10px;color:#e2ebe9;font:14px/1.45 system-ui}
+#noGrid>span{display:grid;overflow-wrap:anywhere;min-width:0;gap:8px;background:#162b32e3;border:1px solid #c59a5a;padding:clamp(10px,3vw,24px);max-width:min(385px,100%);border-radius:10px;color:#e2ebe9;font:14px/1.45 system-ui}
 #noGrid strong{font-size:19px;color:#ffcf87}#noGrid b{color:#b8eddd}
 @media(max-width:720px){#mapPanel .bar{gap:4px;padding:5px}.bar button{font-size:11px;padding:5px}.tools label{flex-basis:44%}article{min-height:590px}}
 #mapMenu{position:absolute;z-index:24;width:min(232px,95%);padding:8px;overflow:auto;overscroll-behavior:contain;border:1px solid #628780;border-radius:9px;background:#10232afa;box-shadow:0 8px 25px #0006;outline:none}
@@ -177,15 +177,15 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
  #mapPanel .bar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;gap:6px}
  #mapPanel .bar>*{flex:0 0 auto;white-space:nowrap}
  #mapPanel .tools label{width:clamp(110px,25vw,180px)}
- #mapPanel button,#mapPanel select,#sidebar button,#sidebar select,#mapMenu button{min-height:44px}
+ header button,#mapPanel button,#mapPanel select,#sidebar button,#sidebar select,#mapMenu button{min-height:44px}
  #sidebar input:not([type=checkbox]){min-height:42px;font-size:16px}
  #sidebar input[type=checkbox]{width:20px!important;height:20px}
  #layout article:not(.expanded){min-height:420px}
 }
 @media(max-width:620px){header{justify-content:flex-start;overflow:auto;flex-wrap:nowrap}header button{flex:none;min-height:40px}}
 </style>
-<header><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>● Offline</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=help>Guide</button></header>
-<main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
+<header id=appHeader><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>● Offline</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=help>Guide</button></header>
+<main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar aria-label="Map controls"><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
 <div class="row controls"><select id=gun aria-label="Selected gun"></select><button id=addGun>+ Gun</button><button id=delGun>Delete</button></div>
 <label>Gun name<input id=gunNameField maxlength=28 placeholder="Selected gun name"></label><label>Weapon<select id=w></select></label><label>Ammunition<select id=a></select></label>
 <div class=row><label>Charge / ring<select id=r></select></label><label>Angle units<select id=unit><option>Degrees</option><option>Profile mils</option></select></label></div>
@@ -206,7 +206,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div hidden id=mapMenu tabindex="-1" role=group aria-label="Map options">
 <strong id=menuHeading></strong><small id=menuGrid></small><button id=pingHere data-op="ping" hidden>Ping team · 20 s</button>
 <div id=markerOps><button data-op="select">Select</button><button data-op="move">Move to next click</button><button data-op="duplicate">Duplicate…</button><button data-op="name">Rename…</button><button data-op="team">Team / callsign…</button></div>
-<div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong id=terrainWarning>Heightmap unavailable</strong><span id=terrainReason>Enter heights manually. Terrain shading and airburst checks are unavailable.</span><b>Click to dismiss</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
+<div id=emptyOps><button data-op="target">+ Target</button><button data-op="friendly">+ Friendly</button><button data-op="base">+ Military base</button><button data-op="logi">+ Logistics</button><button data-op="artillery">+ Enemy artillery</button><button data-op="gun">+ Gun with current settings</button></div><button data-op="copy">Copy grid callout</button><button data-op="center">Center here</button><button id=menuDelete data-op="delete">Delete marker</button></div><button id=noGrid hidden><span><strong id=terrainWarning>Heightmap unavailable</strong><span id=terrainReason>Enter heights manually. Terrain shading and airburst checks are unavailable.</span><b>Continue without terrain</b></span></button><div id=gridTip hidden></div><div id=cards aria-label="Map points and guns"></div><div id=mapStatus></div></div>
 <div class=bar><button id=pan>Pan</button><button id=origin>Move G1</button><button id=target>Move T1</button><button id=next>Place multiple</button><label><input type=checkbox checked id=bands style="width:auto"> Blocked terrain</label><button id=copyPoint>Copy point</button><button id=undoMarker disabled>Undo delete</button><small id=radioStatus role=status></small><small id=coverage></small></div></article>
 <div class=key>Blue · low &nbsp; / &nbsp; Amber · high &nbsp; / &nbsp; <span style="color:#ddb0ff">Purple · low blocked, high clear</span> / <span style="color:#8deaf0">Teal · low unavailable, high clear</span> / Orange · low early burst, high clear / Red · blocked / Gold · airburst only / Outline · spread &nbsp; / &nbsp; Dot · corrected direction</div><small id=quality></small><p id=notice></p>
 </section><footer>Reforger only &nbsp; / &nbsp; Game estimates · Terrain only · No buildings<span class=grow></span>Build 29.0</footer></main>
