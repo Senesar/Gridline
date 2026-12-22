@@ -14,7 +14,13 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 def check_pinch(page):
-    page.evaluate("document.getElementById('noGrid').click()")
+    # Elevation loading can legitimately replace the demo height mid-gesture.
+    page.evaluate("""async () => {
+        const deadline = performance.now()+15000;
+        while (terrainPending.has(epoch) && performance.now()<deadline) await new Promise(requestAnimationFrame);
+        if (terrainPending.has(epoch)) throw Error("Terrain still loading");
+        document.getElementById('noGrid').click();
+    }""")
     box = page.locator('#c').bounding_box()
     x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
     state = 'JSON.stringify([point(0),point(1),targets.length])'
@@ -29,7 +35,8 @@ def check_pinch(page):
         touch('touchCancel', [])
         assert page.evaluate('zoom') > start
         assert page.evaluate('!drag && !pinch && !fingers.size')
-        assert page.evaluate(state) == before
+        after = page.evaluate(state)
+        assert after == before, (before, after)
     finally:
         session.detach()
 
