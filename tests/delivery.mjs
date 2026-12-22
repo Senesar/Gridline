@@ -63,6 +63,17 @@ for(let i=0;i<40;i++){
  }
 }
 assert.equal(count,504);
+assert(run(`(()=>{
+ const old=preview;
+ old[0][0].naturalWidth=256;
+ old[1][0].complete=false;
+ detailCache.set('ready',old[0][0]);
+ detailCache.set('pending',old[1][0]);
+ detailCache.set('failed',old[2][0]);
+ loadPreview(true);
+ return preview[0]===old[0]&&preview[1]===old[1]&&preview[2]!==old[2]&&
+  detailCache.size===2&&!detailCache.has('failed')
+})()`));
 run("M=maps[4];loadPreview();detail({},0,0,500,500,500,500,1)");
 assert(run("detailCache.size>0 && [...detailCache.values()].every(img=>img.src.includes('/3-'))"));
 console.log('40 zoomed-out maps, 504 overview tiles, both fallback routes and level 3 recovery passed');

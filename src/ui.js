@@ -112,11 +112,20 @@ function draw(){
  axisLabels.unshift(['↑ N   '+step+' m grid',10,10,136]);layoutMap(g,w,h);g.restore()
 }
 let preview=[];
-function loadPreview(){
- const i=maps.indexOf(M);preview=[];detailCache.clear();probeFolder(M);
+function loadPreview(recover=false){
+ const i=maps.indexOf(M),previous=preview;
+ preview=[];
+ if(recover){
+  // Keep decoded and pending images visible across connection changes.
+  for(const [url,img] of detailCache)if(img.complete&&!img.naturalWidth)detailCache.delete(url);
+  if(folders.get(M)===null)folders.delete(M);
+ }else detailCache.clear();
+ probeFolder(M);
  if(i===40){$('expected').textContent='Dunaj · 2177 × 2177';return}
  let w=M[3],h=M[4];while(Math.max(w,h)>1024){w=Math.ceil(w/2);h=Math.ceil(h/2)}
  for(let x=0;x<w;x+=256)for(let y=0;y<h;y+=256){
+  const old=recover&&previous[preview.length];
+  if(old&&(!old[0].complete||old[0].naturalWidth)){preview.push(old);continue}
   const img=new Image();img.onload=()=>{if(M===maps[i])scheduleDraw()};
   if(hosted?.assetRoot){
    img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
@@ -577,7 +586,7 @@ function touchPair(){
  return {a:(x+u)/2,b:(y+v)/2,d:Math.max(6,Math.hypot(x-u,y-v))}
 }
 function releaseFinger(e){
- fingers.delete(e.pointerId);
+ if(!fingers.delete(e.pointerId))return false;
  if(!pinch)return false;
  if(!fingers.size)pinch=null;
  else if(fingers.size===2)startPinch();
@@ -589,6 +598,9 @@ function startPinch(){
  $('gridTip').hidden=true
 }
 canvas.onpointerdown=e=>{
+ // A second input device must not take ownership of an active gesture.
+ if(e.pointerType!=='touch'&&fingers.size)return;
+ if(e.pointerType==='touch'&&drag&&!fingers.has(drag.id))return;
  if(e.pointerType==='touch'){
   fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
   if(fingers.size>=2||pinch){
@@ -619,7 +631,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
  if(pinch){
-  if(fingers.size===2){
+  if(fingers.has(e.pointerId)&&fingers.size===2){
    const {a,b,d}=touchPair();
    zoom=Math.max(1,Math.min(128,pinch.zoom*d/pinch.d));
    const {w,h,s}=view();
@@ -629,7 +641,7 @@ canvas.onpointermove=e=>{
   return
  }
  if(context)return;
- if(!e.isPrimary)return;
+ if(!e.isPrimary||(drag&&drag.id!==e.pointerId))return;
  if(drag){
   const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
   if(Math.hypot(dx,dy)>(e.pointerType==='touch'?8:3)||drag.moved){
@@ -650,7 +662,7 @@ function finishDrag(cancel){
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(!releaseFinger(e)&&drag?.id===e.pointerId)finishDrag(true)};
 canvas.onpointerup=e=>{
  if(releaseFinger(e))return;
- if(!drag||!e.isPrimary)return;
+ if(!drag||drag.id!==e.pointerId||!e.isPrimary)return;
  const {hit,moved,blocked}=drag;
  if(hit&&moved)moveMarker(e);
  finishDrag(false);

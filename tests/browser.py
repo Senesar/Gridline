@@ -13,6 +13,33 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+def check_pinch(page):
+    # Elevation loading can legitimately replace the demo height mid-gesture.
+    page.evaluate("""async () => {
+        const deadline = performance.now()+15000;
+        while (terrainPending.has(epoch) && performance.now()<deadline) await new Promise(requestAnimationFrame);
+        if (terrainPending.has(epoch)) throw Error("Terrain still loading");
+        document.getElementById('noGrid').click();
+    }""")
+    box = page.locator('#c').bounding_box()
+    x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+    state = 'JSON.stringify([point(0),point(1),targets.length])'
+    before, start = page.evaluate(state), page.evaluate('zoom')
+    session = page.context.new_cdp_session(page)
+    def touch(kind, offsets):
+        points = [dict(id=i+1, x=x+dx, y=y) for i, dx in enumerate(offsets)]
+        session.send('Input.dispatchTouchEvent', dict(type=kind,touchPoints=points))
+    try:
+        touch('touchStart', [-32,32])
+        touch('touchMove', [-68,68])
+        touch('touchCancel', [])
+        assert page.evaluate('zoom') > start
+        assert page.evaluate('!drag && !pinch && !fingers.size')
+        after = page.evaluate(state)
+        assert after == before, (before, after)
+    finally:
+        session.detach()
+
 def check(browser, url, width, height, offline=False):
     context = browser.new_context(viewport={'width':width,'height':height},
                                   has_touch=width<1000, service_workers='block')
@@ -36,6 +63,20 @@ def check(browser, url, width, height, offline=False):
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
         assert page.locator('#c').bounding_box()['height']>100
+        if width<1000 and browser.browser_type.name=='chromium':
+            check_pinch(page)
+        if width<=850:
+            controls = page.locator('#toggleControls')
+            assert controls.bounding_box()['height'] >= 44
+            controls.tap()
+            expect(page.locator('#closeControls')).to_be_focused()
+            for selector in ['#mapPanel', '#appHeader']:
+                assert page.locator(selector).evaluate('el => el.inert')
+            page.keyboard.press('Escape')
+            expect(controls).to_be_focused()
+            expect(page.locator('#sidebar')).to_be_hidden()
+            for selector in ['#mapPanel', '#appHeader']:
+                assert not page.locator(selector).evaluate('el => el.inert')
         button=page.locator('#findMarkers')
         if width<1000:
             button.tap()

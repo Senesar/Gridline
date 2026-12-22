@@ -69,7 +69,16 @@ try{
   demo();choose(2);
   const before=JSON.stringify([point(0),point(1),targets.length]),v=view(),start=zoom;
   const event=(id,dx)=>({offsetX:v.x+gun().p[0]*v.s+dx,offsetY:v.y-gun().p[1]*v.s,pointerType:'touch',pointerId:id,isPrimary:id===1,button:0});
-  canvas.onpointerdown(event(1,0));canvas.onpointerdown(event(2,40));
+  canvas.onpointerdown(event(1,0));
+  const pen={...event(9,80),pointerType:'pen',isPrimary:true};
+  canvas.onpointermove(pen);canvas.onpointerup(pen);
+  if(drag?.id!==1||drag.moved)return false;
+  canvas.onpointerdown(event(2,40));
+  canvas.onpointerdown(pen);canvas.onpointerup(pen);
+  if(drag||!pinch)return false;
+  canvas.onpointerdown(event(3,75));canvas.onpointermove(event(2,60));
+  if(zoom!==start)return false;
+  canvas.onpointercancel(event(3,75));
   canvas.onpointermove(event(2,100));canvas.onpointerup(event(2,100));canvas.onpointerup(event(1,0));
   return zoom>start&&!drag&&!pinch&&!fingers.size&&JSON.stringify([point(0),point(1),targets.length])===before
  })()`));
