@@ -13,6 +13,26 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+def check_pinch(page):
+    page.evaluate("document.getElementById('noGrid').click()")
+    box = page.locator('#c').bounding_box()
+    x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+    state = 'JSON.stringify([point(0),point(1),targets.length])'
+    before, start = page.evaluate(state), page.evaluate('zoom')
+    session = page.context.new_cdp_session(page)
+    def touch(kind, offsets):
+        points = [dict(id=i+1, x=x+dx, y=y) for i, dx in enumerate(offsets)]
+        session.send('Input.dispatchTouchEvent', dict(type=kind,touchPoints=points))
+    try:
+        touch('touchStart', [-32,32])
+        touch('touchMove', [-68,68])
+        touch('touchCancel', [])
+        assert page.evaluate('zoom') > start
+        assert page.evaluate('!drag && !pinch && !fingers.size')
+        assert page.evaluate(state) == before
+    finally:
+        session.detach()
+
 def check(browser, url, width, height, offline=False):
     context = browser.new_context(viewport={'width':width,'height':height},
                                   has_touch=width<1000, service_workers='block')
@@ -36,6 +56,8 @@ def check(browser, url, width, height, offline=False):
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
         assert page.locator('#c').bounding_box()['height']>100
+        if width<1000 and browser.browser_type.name=='chromium':
+            check_pinch(page)
         button=page.locator('#findMarkers')
         if width<1000:
             button.tap()

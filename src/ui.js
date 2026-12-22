@@ -577,7 +577,7 @@ function touchPair(){
  return {a:(x+u)/2,b:(y+v)/2,d:Math.max(6,Math.hypot(x-u,y-v))}
 }
 function releaseFinger(e){
- fingers.delete(e.pointerId);
+ if(!fingers.delete(e.pointerId))return false;
  if(!pinch)return false;
  if(!fingers.size)pinch=null;
  else if(fingers.size===2)startPinch();
@@ -589,6 +589,9 @@ function startPinch(){
  $('gridTip').hidden=true
 }
 canvas.onpointerdown=e=>{
+ // A second input device must not take ownership of an active gesture.
+ if(e.pointerType!=='touch'&&fingers.size)return;
+ if(e.pointerType==='touch'&&drag&&!fingers.has(drag.id))return;
  if(e.pointerType==='touch'){
   fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
   if(fingers.size>=2||pinch){
@@ -619,7 +622,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
  if(pinch){
-  if(fingers.size===2){
+  if(fingers.has(e.pointerId)&&fingers.size===2){
    const {a,b,d}=touchPair();
    zoom=Math.max(1,Math.min(128,pinch.zoom*d/pinch.d));
    const {w,h,s}=view();
@@ -629,7 +632,7 @@ canvas.onpointermove=e=>{
   return
  }
  if(context)return;
- if(!e.isPrimary)return;
+ if(!e.isPrimary||(drag&&drag.id!==e.pointerId))return;
  if(drag){
   const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
   if(Math.hypot(dx,dy)>(e.pointerType==='touch'?8:3)||drag.moved){
@@ -650,7 +653,7 @@ function finishDrag(cancel){
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(!releaseFinger(e)&&drag?.id===e.pointerId)finishDrag(true)};
 canvas.onpointerup=e=>{
  if(releaseFinger(e))return;
- if(!drag||!e.isPrimary)return;
+ if(!drag||drag.id!==e.pointerId||!e.isPrimary)return;
  const {hit,moved,blocked}=drag;
  if(hit&&moved)moveMarker(e);
  finishDrag(false);
