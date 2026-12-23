@@ -32,6 +32,10 @@ Confirm redistribution rights for map and mod assets before republishing them.
 
 A manual static upload of public alone does not install Functions. For large maps, use the Git workflow or Netlify CLI from the project root. With the CLI installed, run npm install, netlify login, netlify init or netlify link, then netlify deploy --build for a preview. Run netlify deploy --build --prod only when ready to publish. Do not upload this entire repository as static files.
 
+## GitHub Pages
+
+The main-branch checks build and deploy `public/` to GitHub Pages after regression tests pass. Enable GitHub Pages with **Settings → Pages → Build and deployment → Source: GitHub Actions** if it is not already enabled. The site URL is `https://senesar.github.io/Gridline/`. Pages hosts the static calculator and maps; it does not run the room API, so Sessions and multiplayer rooms require Netlify or another host with the server API.
+
 ## If Netlify becomes unavailable
 
 - **Any static host** can serve public over HTTPS. The calculator and text sharing work independently. Sessions require the room API. No cross-origin API is needed.

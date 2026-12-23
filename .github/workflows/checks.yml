@@ -43,3 +43,24 @@ jobs:
           gh release create "$version" Gridline-24.html Gridline-24-Offline.zip SHA256SUMS \
             --target "$GITHUB_SHA" --title "Gridline $version" \
             --notes "Extract the offline ZIP for the overview maps and terrain. Keep an existing Maps directory beside the HTML for local high-resolution imagery. Multiplayer requires the hosted version."
+  pages:
+    needs: regression
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public/
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
