@@ -1,5 +1,13 @@
 name: Gridline checks
-on: [push, pull_request]
+on:
+  pull_request:
+    paths-ignore: ['**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md']
+concurrency:
+  group: regression-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -8,7 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python3 build.py --offline
+      - name: Build web app and include offline output on main
+        run: python3 build.py ${{ github.event_name == 'push' && '--offline' || '' }}
       - run: python3 tests/assets.py
       - run: node tests/cache.mjs
       - run: node tests/live.mjs
@@ -16,7 +25,9 @@ jobs:
       - run: node tests/accounts.mjs
       - run: node tests/sight.mjs
       - run: node tests/netlify.mjs
-      - run: node tests/smoke15.js
+      # The PR browser job already builds and exercises the standalone HTML.
+      - if: github.event_name == 'push'
+        run: node tests/smoke15.js
       - run: node tests/check15.cjs
       - run: python3 build.py --netlify
       - run: node tests/delivery.mjs
