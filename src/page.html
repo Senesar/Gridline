@@ -18,7 +18,7 @@ aside>.row.actions{display:grid;grid-template-columns:1.4fr 1fr 1fr}
 .actions button{font-size:13px;padding:8px 4px}
 #terrain,#files,#notice,.btn{overflow-wrap:anywhere}
 #terrain{font-size:12px}.bar{gap:7px}#cursor{white-space:nowrap}
-hr{margin:13px 0}#fields p{margin:12px 0 4px}
+hr{margin:13px 0}#fields [hidden]{display:none}#fields p{margin:12px 0 4px}
 #limits{font-size:11px}.map{position:relative}
 #mapStatus{position:absolute;pointer-events:none;bottom:9px;left:10px;max-width:calc(100% - 20px);padding:6px 9px;border:1px solid #56716f;border-radius:5px;background:#0d191ef0;font:12px/1.6 monospace;color:#e5efee}
 #mapStatus:empty{display:none}#mapStatus span{display:inline-block;margin-right:10px}
@@ -194,7 +194,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id=limits></div>
 <hr><div id=ex class=gold></div><div class=cap>02 &nbsp; Targets &amp; coordinates · m</div>
 <div class=row><input id=pointName aria-label="Point name" maxlength=28 placeholder="Point name"><select id=pointKind aria-label="Marker type"><option>Target</option><option>Military base</option><option>Logi point</option><option>Enemy artillery</option><option>Friendly position</option></select></div><div id=fields></div>
-<label><input style="width:auto" type=checkbox id=manual> Manual endpoint heights</label><p id=terrain role=status></p><button id=retryImages hidden>Retry map images</button> <button id=retryTerrain hidden>Retry elevation</button><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
+<label><input style="width:auto" type=checkbox id=manual> Disable automatic heights for all markers</label><p id=terrain role=status></p><button id=retryImages hidden>Retry map images</button> <button id=retryTerrain hidden>Retry elevation</button><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
 <p id=state></p><hr><details><summary>Optional overrides</summary><p>JPEG backgrounds load automatically. Original elevation PNGs can be installed using Terrain/Get-Terrain.cmd once while online. Use a single full-map image only to replace the background. PNG elevation files are separate. <span id=expected></span></p>
 <label class=btn>Replace background<input hidden id=picture type=file accept="image/png,image/jpeg,image/webp"></label>
 <label class=btn>Elevation PNG<input hidden id=heightfile type=file accept="image/png"></label>
@@ -289,7 +289,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <li>Nearby matches use the same gun model or point type. Reduce the distance for tightly grouped items.</li>
 <li>Merge keeps local settings and wind. Overwriting a match keeps its local ID. Replace entire map loads the full snapshot.</li>
 <li>Undo the last import in Import / Export during this session.</li></ol></details>
-<details><summary>Offline files</summary><ul><li>Keep Maps and Terrain beside the HTML file.</li><li>Without terrain, use the elevation buttons beside Pan to enter missing heights. Moving a marker retains its manual height. Check it at the new position. Obstruction checks require a heightmap.</li><li>Shared blocks contain no map imagery. Each player uses their own files.</li></ul></details>
+<details><summary>Offline files</summary><ul><li>Keep Maps and Terrain beside the HTML file.</li><li>Without terrain, use the elevation buttons beside Pan to enter missing heights. Typing a height sets a manual override for that marker. Clear its checkbox to use terrain again or leave the height unknown without a grid. Overrides are local and included in text exports and workspaces. They do not synchronize in rooms. Moving a marker retains its manual height. Check it at the new position. Obstruction checks require a heightmap.</li><li>Shared blocks contain no map imagery. Each player uses their own files.</li></ul></details>
 </dialog>
 
 <script type="application/json" id="pack">null</script>

@@ -62,6 +62,16 @@ def check(browser, url, width, height, offline=False):
             expect(page.locator('#terrain')).to_contain_text('marnivka.png',timeout=60000)
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
+        if offline:
+            page.check('#pinHeight1')
+            page.fill('#f5','-4.25')
+            page.press('#f5','Tab')
+            expect(page.locator('#heightStatus1')).to_have_text('Manual')
+            expect(page.locator('#f5')).to_have_value('-4.25')
+            expect(page.locator('#f2')).not_to_be_editable()
+            page.uncheck('#pinHeight1')
+            expect(page.locator('#f5')).not_to_be_editable()
+            expect(page.locator('#heightStatus1')).to_have_text('Terrain')
         assert page.locator('#c').bounding_box()['height']>100
         if width<1000 and browser.browser_type.name=='chromium':
             check_pinch(page)

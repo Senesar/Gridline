@@ -15,6 +15,16 @@ function rings(){options('r',A().rings.map(r=>'Ring '+r[0]));update()}
 function ammo(){options('a',W().ammo.map(a=>a.name));rings()}
 for(const [i,title] of ['Gun','T · Target'].entries()){
  $('fields').insertAdjacentHTML('beforeend','<p class="'+(i?'gold':'mint')+'">'+title+'</p><div class=row>'+['East','North','Height'].map((k,j)=>'<label>'+k+'<input id=f'+(i*3+j)+' type=number step=0.01 placeholder="—"></label>').join('')+'</div>');
+ $('fields').insertAdjacentHTML('beforeend','<div class=row><label id=pinLabel'+i+'><input style="width:auto" type=checkbox id=pinHeight'+i+'> Manual '+(i?'point':'gun')+' height</label><small id=heightStatus'+i+'></small></div>');
+ $('pinHeight'+i).onchange=()=>{
+  const marker=i?targets[active]:gun();
+  if(globalThis.gridRoomActive?.())return;
+  marker.manualHeight=$('pinHeight'+i).checked;
+  if(!marker.manualHeight&&!heights)fields[i*3+2].value='';
+  $('ex').textContent='';
+  update();
+  if(marker.manualHeight)fields[i*3+2].focus()
+ };
 }
 const fields=Array.from({length:6},(_,i)=>$('f'+i));
 const point=i=>fields.slice(3*i,3*i+3).map(f=>f.valueAsNumber);
@@ -163,7 +173,7 @@ function saveScene(){
  if(openingScene||drag)return;
  if(hosted&&globalThis.liveScene?.()){return}
  try{
-  const snapshot={manual:$('manual').checked,guns:guns.map(item=>({...item,key:profiles[item.w].key})),targets:targets.map(({id,p,name,kind,team})=>({id,p,name,kind,team})),selected,active,wind:$('wind').value,from:$('direction').valueAsNumber};
+  const snapshot={manual:$('manual').checked,guns:guns.map(item=>({...item,key:profiles[item.w].key})),targets:targets.map(({id,p,name,kind,team,manualHeight})=>({id,p,name,kind,team,manualHeight})),selected,active,wind:$('wind').value,from:$('direction').valueAsNumber};
   localStorage.setItem(sceneKey(),JSON.stringify(snapshot));
   $('state').textContent='Saved in this browser · '+M[0];
  }catch{$('state').textContent='Session only · local storage unavailable'}
@@ -179,11 +189,11 @@ function restoreScene(shared){
   const restored=saved.guns.map(item=>{
    const w=profiles.findIndex(v=>v.key===item.key);
    if(!Number.isInteger(item.a)||!Number.isInteger(item.r)||!profiles[w]?.ammo[item.a]?.rings[item.r])throw Error();
-   const value={name:String(item.name||"").slice(0,28),team:String(item.team||"").slice(0,16),id:item.id,p:pointOf(item),w,a:item.a,r:item.r,unit:item.unit===1?1:0};
+   const value={manualHeight:item.manualHeight===true,name:String(item.name||"").slice(0,28),team:String(item.team||"").slice(0,16),id:item.id,p:pointOf(item),w,a:item.a,r:item.r,unit:item.unit===1?1:0};
    for(const k of switches)value[k]=item[k]!==false;
    return value;
   });
-  const points=saved.targets.map(item=>({id:item.id,p:pointOf(item),team:String(item.team||"").slice(0,16),name:String(item.name||"").slice(0,28),kind:markerKinds.includes(item.kind)?item.kind:"target"}));
+  const points=saved.targets.map(item=>({manualHeight:item.manualHeight===true,id:item.id,p:pointOf(item),team:String(item.team||"").slice(0,16),name:String(item.name||"").slice(0,28),kind:markerKinds.includes(item.kind)?item.kind:"target"}));
   if(!shared&&saved.manual===true){
    $('manual').checked=true;heights=null;$('terrain').textContent='Manual heights';
   }
@@ -353,7 +363,7 @@ function renderBoard(){
 function showMissingElevation(){
  for(const [i,item] of [gun(),targets[active]].entries()){
   const button=$(i?'enterTargetHeight':'enterGunHeight');
-  button.hidden=!!heights||terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
+  button.hidden=(!!heights&&!!globalThis.gridRoomActive?.())||terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
     !!globalThis.gridViewer?.()||!!globalThis.gridLocked?.(i,item);
   button.textContent='Enter '+(i?'T':'G')+item.id+' elevation';
  }
@@ -363,6 +373,9 @@ for(const [i,id] of ['enterGunHeight','enterTargetHeight'].entries()){
   if(expanded)$('expand').onclick();
   if($('sidebar').hidden)$('toggleControls').onclick();
   const field=fields[i*3+2];
+  if(field.readOnly&&!globalThis.gridRoomActive?.()){
+   $('pinHeight'+i).checked=true;$('pinHeight'+i).onchange()
+  }
   field.scrollIntoView?.({block:'center'});field.focus();
  };
 }
@@ -371,10 +384,14 @@ function update(){
  item.p=point(0);targets[active].p=point(1);
  item.unit=$('unit').selectedIndex;
  for(const k of switches)item[k]=$(k).checked;
- if(heights)for(const t of [...guns,...targets])t.p[2]=elevation(t.p);
+ if(heights)for(const t of [...guns,...targets])if(!t.manualHeight)t.p[2]=elevation(t.p);
  for(const [idx,t] of [item,targets[active]].entries()){
-  const f=fields[idx*3+2];f.readOnly=!!heights;
-  if(heights)f.value=Number.isFinite(t.p[2])?fixed(t.p[2]):'';
+  const f=fields[idx*3+2],manual=!!t.manualHeight;
+  $('pinHeight'+idx).checked=manual;
+  $('pinLabel'+idx).hidden=!!globalThis.gridRoomActive?.();
+  $('heightStatus'+idx).textContent=!Number.isFinite(t.p[2])?'Unknown':manual||!heights?'Manual':'Terrain';
+  f.readOnly=!!heights&&!manual;
+  if(f.readOnly)f.value=Number.isFinite(t.p[2])?fixed(t.p[2]):'';
  }
  if($('gunNameField').value!==(item.name||''))$('gunNameField').value=item.name||'';
  options('gun',guns.map(g=>gunName(g)+' · '+profiles[g.w].name));$('gun').selectedIndex=selected;$('switchTitle').textContent='G'+item.id+' · display and checks';
@@ -420,7 +437,7 @@ function syncShade(){
 $('noGrid').onclick=()=>{dismissedTerrain=epoch;syncShade()};
 function resetImages(){
  clearTimeout(terrainTimer);terrainTimer=null;$('noGrid').hidden=true;
- for(const t of [...targets,...guns])t.p[2]=NaN;cache.clear();
+ for(const t of [...targets,...guns])if(!t.manualHeight)t.p[2]=NaN;cache.clear();
  const localOnly=hosted&&!hasBundledTerrain(maps.indexOf(M));
  $('localElevation').hidden=!localOnly;$('keepElevation').disabled=true;$('forgetElevation').hidden=true;
  $('elevationNote').textContent='Import a matching ArmaCalc PNG first. Dimensions alone cannot verify terrain accuracy.';
@@ -428,7 +445,8 @@ function resetImages(){
  builtIn=null;loadPreview();delete imports.picture;delete imports.heightfile;$("save").disabled=true;epoch++;background=heights=null;
  for(const id of ['picture','heightfile'])$(id).value='';
  $('files').textContent='';$('terrain').textContent='Manual heights · '+M[3]+' × '+M[4]+' m';
- fields[2].value=fields[5].value='';
+ if(!gun().manualHeight)fields[2].value='';
+ if(!targets[active]?.manualHeight)fields[5].value='';
  $('manual').checked=false;useBuiltIn();loadInstalledTerrain();
 }
 // Browsers restrict canvas reads from adjacent file URLs. The optional
@@ -557,6 +575,10 @@ $('map').onchange=openScene;
 $('origin').onclick=()=>choose(0);$('target').onclick=()=>choose(1);
 $('w').onchange=ammo;$('a').onchange=rings;$('r').onchange=$('unit').onchange=update;
 $('fields').oninput=e=>{
+ if(!globalThis.gridRoomActive?.()){
+  if(e.target===fields[2])gun().manualHeight=true;
+  if(e.target===fields[5])targets[active].manualHeight=true
+ }
  // Only the example uses placeholder heights. A typed zero is valid.
  if($('ex').textContent&&!heights){
   for(const f of [fields[2],fields[5]])if(f!==e.target)f.value='';
@@ -565,7 +587,7 @@ $('fields').oninput=e=>{
 };$('demo').onclick=()=>{if(!hasScene())demo();else pageAction('Load example','This replaces all positions on this map.','Load example',demo)};
 function hasScene(){return [...guns,...targets].some(item=>valid(item.p))}
 $('clear').onclick=()=>{if(!hasScene())clearPoints();else pageAction('Clear map','Remove all guns and points from '+M[0]+'?','Clear map',clearPoints)};
-$('swap').onclick=()=>{const old=fields.map(f=>f.value);fields.forEach((f,i)=>f.value=old[(i+3)%6]);update()};
+$('swap').onclick=()=>{const old=fields.map(f=>f.value);[gun().manualHeight,targets[active].manualHeight]=[targets[active].manualHeight,gun().manualHeight];fields.forEach((f,i)=>f.value=old[(i+3)%6]);update()};
 $('plus').onclick=()=>scale(2);$('minus').onclick=()=>scale(.5);$('fit').onclick=fit;
 $('help').onclick=()=>$('guide').showModal();
 canvas.onwheel=e=>{closeMenu();e.preventDefault();scale(e.deltaY>0?.8:1.25,e.offsetX,e.offsetY);cursorAt(e.offsetX,e.offsetY)};
@@ -587,7 +609,7 @@ function moveMarker(e){
  if(!heights&&$('ex').textContent)fields[kind*3+2].value='';
  const item=kind?targets[active]:gun();
  item.p=point(kind);
- if(heights){
+ if(heights&&!item.manualHeight){
   item.p[2]=elevation(item.p);
   fields[kind*3+2].value=Number.isFinite(item.p[2])?fixed(item.p[2]):'';
  }

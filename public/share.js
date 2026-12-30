@@ -12,11 +12,16 @@ function encodeScene(data){
  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return 'GL1.'+btoa(raw).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')+'.'+shareCheck(bytes)
 }
+// Optional IDs keep legacy GL1 marker arrays intact.
+function heightOverrides(gs,ts){
+ const ids=[...gs.filter(g=>g.manualHeight).map(g=>'g'+g.id),...ts.filter(t=>t.manualHeight).map(t=>'t'+t.id)];
+ return ids.length?{manualHeights:ids}:{}
+}
 function shareSnapshot(){
  const wind=readWind();
  if(!wind)throw Error('Enter a valid wind speed and direction first.');
  const marker=m=>[m.id,m.p,m.name||'',m.team||''];
- return {map:M[0],view:[...center,zoom,$('cards').hidden===true,$('bands').checked,$('manual').checked,gunFocus],
+ return {...heightOverrides(guns,targets),map:M[0],view:[...center,zoom,$('cards').hidden===true,$('bands').checked,$('manual').checked,gunFocus],
   wind:[wind.speed,wind.from],pick:[selected,active],
   guns:guns.map(g=>{
    const w=profiles[g.w],a=w.ammo[g.a];
@@ -51,6 +56,10 @@ function unpackScene(text){
  check(list(wind,2)&&within(wind[0],Number.MAX_VALUE)&&within(wind[1],360));
  check(Array.isArray(guns)&&(only||guns.length)&&guns.length<=256&&Array.isArray(points)&&points.length&&points.length<=32);
  check(list(pick,2)&&(only||index(pick[0],guns))&&index(pick[1],points));
+ const manual=data.manualHeights===undefined?[]:data.manualHeights;
+ check(Array.isArray(manual)&&manual.length<=guns.length+points.length);
+ const overrides=new Set(manual);
+ check(overrides.size===manual.length);
  const ids=new Set();
  function marker(entry,kind){
   check(list(entry,kind==='g'?11:5));
@@ -58,7 +67,7 @@ function unpackScene(text){
   check(Number.isSafeInteger(id)&&id>0&&id<=1e9&&!ids.has(kind+id));ids.add(kind+id);
   check(typeof name==='string'&&name.length<=28&&typeof team==='string'&&team.length<=16);
   check(list(p,3)&&p.every((n,i)=>n===null||within(n,i===2?10000:map[3+i],i===2?-899:0)),'Coordinates outside map bounds.');
-  return {id,p,name,team}
+  return {id,p,name,team,manualHeight:overrides.delete(kind+id)}
  }
  const saved={selected:pick[0],active:pick[1],wind:wind[0],from:wind[1],
   guns:guns.map(entry=>{
@@ -72,6 +81,7 @@ function unpackScene(text){
   targets:points.map(entry=>{
    const value=marker(entry,'t'),kind=entry[4];check(markerKinds.includes(kind));return {...value,kind}
   })};
+ check(!overrides.size);
  return {mapIndex,saved,view,only}
 }
 function applyShared({mapIndex,saved,view},keepLocal=false){
@@ -85,7 +95,7 @@ const placed=m=>m.p.slice(0,2).every(Number.isFinite);
 function targetSnapshot(){
  const points=targets.filter(t=>placed(t)&&t.kind!=='friendly').map(t=>[t.id,t.p,t.name||'',t.team||'',t.kind||'target']);
  if(!points.length)throw Error('Place at least one non-friendly target before exporting.');
- return {map:M[0],scope:'targets',points}
+ return {...heightOverrides([],targets.filter(t=>placed(t)&&t.kind!=='friendly')),map:M[0],scope:'targets',points}
 }
 function localScene(index){
  if(index===maps.indexOf(M))return unpackScene(encodeScene(shareSnapshot()));

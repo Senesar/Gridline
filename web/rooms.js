@@ -205,6 +205,7 @@
   return !!owner&&owner!==room.self
  }
  globalThis.gridLocked=locked;
+ globalThis.gridRoomActive=()=>!!room;
  function restrictions(){
   if(!room)return;
   const g=locked(0,gun()),p=locked(1,targets[active]);

@@ -256,5 +256,31 @@ spreadLayer(windSpy,0,0,1);assert.equal(dots,1);
  selectTarget(0);assert.equal(point(1)[2],-12.75);assert.equal(point(0)[2],0);
  type(5,'');openScene();assert(Number.isNaN(point(1)[2]));
 }
+{
+ // Simulate a grid arriving after the user typed two manual values.
+ $('manual').checked=false;
+ fields[5].value=-4.25;$('fields').oninput({target:fields[5]});
+ builtIn=heights={n:2,step:Math.max(M[3],M[4]),lo:0,hi:100,nodes:[42,42,42,42]};
+ update();
+ assert.equal(point(0)[2],0);assert.equal(point(1)[2],-4.25);
+ assert.equal($('heightStatus1').textContent,'Manual');
+ const snapshot=shareSnapshot();
+ const saved=unpackScene(encodeScene(snapshot)).saved;
+ assert(saved.guns[0].manualHeight&&saved.targets[0].manualHeight);
+ assert(unpackScene(encodeScene(targetSnapshot())).saved.targets[0].manualHeight);
+ assert.throws(()=>unpackScene(encodeScene({...snapshot,manualHeights:['t999999']})));
+ assert.throws(()=>unpackScene(encodeScene({...snapshot,manualHeights:['g1','g1']})));
+ $('pinHeight0').checked=false;$('pinHeight0').onchange();
+ assert(fields[2].readOnly&&!fields[5].readOnly);
+ assert.equal(gun().p[2],elevation(gun().p));assert.equal(point(0)[2],+fixed(gun().p[2]));assert.equal(point(1)[2],-4.25);
+ $('swap').onclick();assert(!fields[2].readOnly&&fields[5].readOnly);
+ assert.equal(point(0)[2],-4.25);
+ $('swap').onclick();
+ selectTarget(1);assert.equal(point(1)[2],14.25);
+ selectTarget(0);assert.equal(point(1)[2],-4.25);
+ $('pinHeight1').checked=false;$('pinHeight1').onchange();
+ assert.equal($('heightStatus1').textContent,'Terrain');
+ assert.equal(targets[0].p[2],elevation(targets[0].p));assert.equal(point(1)[2],+fixed(targets[0].p[2]));
+}
 console.log('Gridline 24 interactions and canvas reuse passed');
 `)
