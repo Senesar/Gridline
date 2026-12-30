@@ -205,6 +205,7 @@
   return !!owner&&owner!==room.self
  }
  globalThis.gridLocked=locked;
+ globalThis.gridRoomActive=()=>!!room;
  function restrictions(){
   if(!room)return;
   const g=locked(0,gun()),p=locked(1,targets[active]);
@@ -275,7 +276,7 @@
  }
  async function request(body){
   const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({protocol:1,identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
-  if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sessions unavailable here. Use Share map for text exchange.');
+  if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sessions unavailable here. Use Import / Export for text exchange.');
   const protocol=r.headers.get('x-gridline-protocol');
   supportsDelta=protocol==='1';
   if(protocol&&protocol!=='1')throw Object.assign(Error('Incompatible room version. Export pending changes, then reload Gridline.'),{status:426});
