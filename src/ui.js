@@ -575,6 +575,7 @@ $('map').onchange=openScene;
 $('origin').onclick=()=>choose(0);$('target').onclick=()=>choose(1);
 $('w').onchange=ammo;$('a').onchange=rings;$('r').onchange=$('unit').onchange=update;
 $('fields').oninput=e=>{
+ if(!fields.includes(e.target))return;
  if(!globalThis.gridRoomActive?.()){
   if(e.target===fields[2])gun().manualHeight=true;
   if(e.target===fields[5])targets[active].manualHeight=true
