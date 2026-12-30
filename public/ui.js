@@ -163,7 +163,7 @@ function saveScene(){
  if(openingScene||drag)return;
  if(hosted&&globalThis.liveScene?.()){return}
  try{
-  const snapshot={guns:guns.map(item=>({...item,key:profiles[item.w].key})),targets:targets.map(({id,p,name,kind,team})=>({id,p,name,kind,team})),selected,active,wind:$('wind').value,from:$('direction').valueAsNumber};
+  const snapshot={manual:$('manual').checked,guns:guns.map(item=>({...item,key:profiles[item.w].key})),targets:targets.map(({id,p,name,kind,team})=>({id,p,name,kind,team})),selected,active,wind:$('wind').value,from:$('direction').valueAsNumber};
   localStorage.setItem(sceneKey(),JSON.stringify(snapshot));
   $('state').textContent='Saved in this browser · '+M[0];
  }catch{$('state').textContent='Session only · local storage unavailable'}
@@ -184,6 +184,9 @@ function restoreScene(shared){
    return value;
   });
   const points=saved.targets.map(item=>({id:item.id,p:pointOf(item),team:String(item.team||"").slice(0,16),name:String(item.name||"").slice(0,28),kind:markerKinds.includes(item.kind)?item.kind:"target"}));
+  if(!shared&&saved.manual===true){
+   $('manual').checked=true;heights=null;$('terrain').textContent='Manual heights';
+  }
   guns=restored;targets=points;serial=Math.max(...targets.map(t=>t.id));
   selected=Number.isInteger(saved.selected)&&guns[saved.selected]?saved.selected:0;
   active=Number.isInteger(saved.active)&&targets[saved.active]?saved.active:0;
@@ -331,7 +334,7 @@ function renderBoard(){
  const limits=ranges(g);
  $('mapStatus').innerHTML=valid(o)&&$('circles').checked?'<span>G'+g.id+' · level ground reference</span>'+ (limits.some(r=>r.edges)?'<span>Wind-adjusted outlines</span>':limits.map(r=>'<span class="'+r.arc.toLowerCase()+'">'+r.arc+' '+fixed(r.min)+'–'+fixed(r.max)+' m</span>').join('')):'';
  $('limits').innerHTML='<small>G'+g.id+' · Still-air reference · min / max</small>'+ranges(g).map(v=>'<div class="'+v.arc.toLowerCase()+'">'+v.arc+' · '+fixed(v.min)+' / '+fixed(v.max)+' m</div>').join('')+'<small>Zero = center · rings may overlap</small>';
- $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Enter heights manually. Obstruction and airburst checks are unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
+ $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Verify manual elevations after moving markers. Terrain and airburst checks unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
  for(const [i,t] of targets.entries()){
   if(t.kind==='friendly'){t.shown=false;continue}
   const p=t.p,[d,bearing]=geometry(p[0]-o[0],p[1]-o[1]);
@@ -346,6 +349,22 @@ function renderBoard(){
   if(!ready)continue;
   warningRows.push({index:i,az:bearing,d,hits});
  }
+}
+function showMissingElevation(){
+ for(const [i,item] of [gun(),targets[active]].entries()){
+  const button=$(i?'enterTargetHeight':'enterGunHeight');
+  button.hidden=!!heights||terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
+    !!globalThis.gridViewer?.()||!!globalThis.gridLocked?.(i,item);
+  button.textContent='Enter '+(i?'T':'G')+item.id+' elevation';
+ }
+}
+for(const [i,id] of ['enterGunHeight','enterTargetHeight'].entries()){
+ $(id).onclick=()=>{
+  if(expanded)$('expand').onclick();
+  if($('sidebar').hidden)$('toggleControls').onclick();
+  const field=fields[i*3+2];
+  field.scrollIntoView?.({block:'center'});field.focus();
+ };
 }
 function update(){
  const item=gun();item.w=$('w').selectedIndex;item.a=$('a').selectedIndex;item.r=$('r').selectedIndex;
@@ -364,7 +383,7 @@ function update(){
  if($('pointName').value!==(current.name||''))$('pointName').value=current.name||'';
  $('pointKind').selectedIndex=Math.max(0,markerKinds.indexOf(current.kind));
  $('target').textContent='Move '+(current.kind==='friendly'?'F':'T')+current.id;$('origin').textContent='Move G'+item.id;
- $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();quickView();draw();saveScene()
+ $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();quickView();showMissingElevation();draw();saveScene()
 }
 let dismissedTerrain=-1,terrainTimer;
 const terrainPending=new Map();
@@ -374,7 +393,7 @@ function trackTerrain(stamp,job){
  return job.finally(()=>{
   const count=terrainPending.get(stamp)-1;
   if(count)terrainPending.set(stamp,count);else terrainPending.delete(stamp);
-  if(stamp===epoch)syncShade()
+  if(stamp===epoch){syncShade();showMissingElevation()}
  })
 }
 $('retryTerrain').onclick=()=>{
@@ -528,8 +547,7 @@ $('bulk').onchange=e=>{
 $('picture').onchange=e=>loadImage(e.target,false);$('heightfile').onchange=e=>loadImage(e.target,true);
 $('manual').onchange=()=>{
  cache.clear();if($('manual').checked){
-  heights=null;$('terrain').textContent='Manual heights';fields[2].value=fields[5].value='';
-  for(const t of [...targets,...guns])t.p[2]=NaN;cache.clear();
+  heights=null;$('terrain').textContent='Manual heights';
  }else if(hosted&&!imports.heightfile&&!builtIn){useBuiltIn();loadInstalledTerrain()}else if(imports.heightfile)loadImage({id:'heightfile',files:[imports.heightfile]},true);
  else if(builtIn){heights=builtIn;$('terrain').textContent='Embedded terrain'}else useBuiltIn();
  update();
@@ -539,9 +557,9 @@ $('map').onchange=openScene;
 $('origin').onclick=()=>choose(0);$('target').onclick=()=>choose(1);
 $('w').onchange=ammo;$('a').onchange=rings;$('r').onchange=$('unit').onchange=update;
 $('fields').oninput=e=>{
- if(!heights&&![fields[2],fields[5]].includes(e.target)){
-  if($('ex').textContent)fields[2].value=fields[5].value='';
-  else fields[fields.indexOf(e.target)<3?2:5].value='';
+ // Only the example uses placeholder heights. A typed zero is valid.
+ if($('ex').textContent&&!heights){
+  for(const f of [fields[2],fields[5]])if(f!==e.target)f.value='';
  }
  $('ex').textContent='';update()
 };$('demo').onclick=()=>{if(!hasScene())demo();else pageAction('Load example','This replaces all positions on this map.','Load example',demo)};
@@ -566,7 +584,7 @@ function moveMarker(e){
  const {kind,dx,dy}=drag.hit;
  const p=world(e.offsetX+dx,e.offsetY+dy);
  for(let j=0;j<2;j++)fields[kind*3+j].value=+fixed(Math.max(0,Math.min(M[j+3],p[j])));
- if(!heights)fields[kind*3+2].value='';
+ if(!heights&&$('ex').textContent)fields[kind*3+2].value='';
  const item=kind?targets[active]:gun();
  item.p=point(kind);
  if(heights){
@@ -679,7 +697,7 @@ canvas.onpointerup=e=>{
  if($('ex').textContent&&!heights)fields[2].value=fields[5].value='';
  $('ex').textContent='';
  if(mode===2&&!e.shiftKey&&valid(point(1))){if(!addTarget())return;choose(2)}
- const i=e.shiftKey?0:Math.min(1,mode);gunFocus=i===0;if(!heights)fields[i*3+2].value='';
+ const i=e.shiftKey?0:Math.min(1,mode);gunFocus=i===0;
  p.forEach((n,j)=>fields[i*3+j].value=+fixed(n));choose(mode===2?2:3);update();
 };
 for(const f of [...fields,$('wind'),$('direction')]){

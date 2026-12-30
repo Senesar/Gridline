@@ -182,7 +182,7 @@ $('applyShare').onclick=()=>{
   const plan=planImport();if(plan.empty)return;
   pageAction(plan.replace?'Replace this map?':'Apply these changes?',plan.summary+(plan.replace?' All existing items on this map will be removed.': ' Unmatched local items stay in place.'),plan.replace?'Replace map':'Apply merge',()=>{
    applyShared(plan.result,!plan.replace);previousImport={...plan.base,merged:!plan.replace};
-   $('shareDialog').close();message('Imported '+M[0]+' · Undo in Share map')
+   $('shareDialog').close();message('Imported '+M[0]+' · Undo in Import / Export')
   })
  }catch(e){$('shareSummary').textContent=e.message}
 };
@@ -222,7 +222,7 @@ $('undoShare').onclick=()=>{
  const key='Gridline:workspaces:v1',dialog=$('workspaces'),list=$('slotList'),name=$('slotName'),status=$('slotStatus');
  let rows=[],raw=null;
  function attempt(fn){
-  try{fn()}catch(e){status.textContent=e.name==='QuotaExceededError'?'Storage full. Export a copy using Share map.':e.message}
+  try{fn()}catch(e){status.textContent=e.name==='QuotaExceededError'?'Storage full. Export a copy using Import / Export.':e.message}
  }
  function refresh(note=''){
   options('slotList',rows.map(r=>r.name+' · '+r.map));

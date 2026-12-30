@@ -41,7 +41,7 @@ run(read('assets.js'));
 const ui=read('ui.js');
 run(`const els={},$=id=>els[id]??={hidden:true},imports={},epoch=1;
 let M=maps[4],heights=null,builtIn=null,cache=new Map();
-const clearTimeout=()=>{},setTimeout=f=>{f();return 1},update=()=>syncShade();`);
+const clearTimeout=()=>{},setTimeout=f=>{f();return 1},update=()=>syncShade(),showMissingElevation=()=>{};`);
 run(ui.slice(ui.indexOf('let dismissedTerrain'),ui.indexOf('function resetImages')));
 assert(read('index.html').includes("connect-src 'self' https://raw.githubusercontent.com https://cdn.jsdelivr.net"));
 assert(read('index.html').includes('img-src https://raw.githubusercontent.com https://cdn.jsdelivr.net'));

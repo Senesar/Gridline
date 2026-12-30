@@ -238,5 +238,23 @@ spreadLayer(windSpy,0,0,1);assert.equal(dots,1);
  canvas.clientWidth+=5;draw();assert.equal(resets,1);
  delete globalThis.requestAnimationFrame;
 }
+{
+ $('map').selectedIndex=1;openScene();clearPoints();
+ const type=(index,value)=>{fields[index].value=value;$('fields').oninput({target:fields[index]})};
+ [200,300,0,600,500,-12.75].forEach((v,i)=>type(i,v));
+ $('manual').checked=true;$('manual').onchange();
+ type(0,220);type(4,550);
+ assert.equal(point(0)[2],0);assert.equal(point(1)[2],-12.75);
+ fit();center=[410,420];zoom=8;draw();
+ gesture(1,22,0);assert.equal(point(1)[2],-12.75);
+ gesture(0,15,0);assert.equal(point(0)[2],0);
+ choose(1);tap(600,350);assert.equal(point(1)[2],-12.75);
+ addTarget();type(3,700);type(4,900);
+ assert(Number.isNaN(point(1)[2]));assert(!$('enterTargetHeight').hidden);
+ type(5,14.25);assert($('enterTargetHeight').hidden);
+ openScene();assert($('manual').checked);assert.equal(point(1)[2],14.25);
+ selectTarget(0);assert.equal(point(1)[2],-12.75);assert.equal(point(0)[2],0);
+ type(5,'');openScene();assert(Number.isNaN(point(1)[2]));
+}
 console.log('Gridline 24 interactions and canvas reuse passed');
 `)
