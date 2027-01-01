@@ -205,16 +205,34 @@
   return !!owner&&owner!==room.self
  }
  globalThis.gridLocked=locked;
- globalThis.gridRoomActive=()=>!!room;
+ globalThis.gridRoomMap=()=>room?.base.map;
+ // Avoid checkpointing intermediate states while a saved scene is restored.
+ globalThis.gridImport=(scene,merge)=>{
+  if(!room||viewer()||ownOnly()||room.stopped||maps[scene.mapIndex][0]!==room.base.map)
+   throw Error('This session cannot load that scene.');
+  const ids=[guns,targets].map(items=>new Map(items.map(m=>[m.id,m.liveId])));
+  applying=true;
+  try{
+   applyShared(scene,merge);
+   if(merge)[guns,targets].forEach((items,i)=>{
+    for(const item of items)item.liveId=ids[i].get(item.id)
+   })
+  }finally{applying=false}
+  globalThis.liveScene()
+ };
  function restrictions(){
   if(!room)return;
   const g=locked(0,gun()),p=locked(1,targets[active]);
-  for(const k of ['gunNameField','w','a','r','burst','windOn','origin','delGun','f0','f1','f2'])$(k).disabled=g;
-  for(const k of ['pointName','pointKind','del','target','f3','f4','f5'])$(k).disabled=p;
+  for(const k of ['gunNameField','w','a','r','burst','windOn','origin','delGun','pinHeight0','f0','f1','f2'])$(k).disabled=g;
+  for(const k of ['pointName','pointKind','del','target','pinHeight1','f3','f4','f5'])$(k).disabled=p;
+  const reason=viewer()?'Read-only session':ownOnly()?'You can edit your own markers only':'';
+  for(const id of ['shareIn','clear','demo']){
+   $(id).disabled=!!reason;$(id).title=reason
+  }
   $('swap').disabled=g||p;
   $('wind').disabled=$('direction').disabled=viewer()||ownOnly()
  }
- const editControls=['addGun','delGun','add','addFriend','addEnemy','del','origin','target','next','swap','pointKind','w','a','r','wind','direction','gunNameField','pointName','burst','windOn','manual','remove','bulk','heightfile','picture','f0','f1','f2','f3','f4','f5'];
+ const editControls=['addGun','delGun','add','addFriend','addEnemy','del','origin','target','next','swap','pointKind','w','a','r','wind','direction','gunNameField','pointName','burst','windOn','pinHeight0','pinHeight1','f0','f1','f2','f3','f4','f5'];
 
  const report=text=>{$('roomMessage').textContent=text;if(room)badge.textContent=text};
  function network(){if(!room)badge.textContent=navigator.onLine?'Local scene':'Offline · cached files'}
@@ -228,7 +246,8 @@
    state[k]=data[k].map((entry,i)=>{
     const key=uid(items[i]),prev=old.get(key);
     // Automatic ground samples and display preferences are not collaborative edits.
-    if(prev&&heights&&prev[1][0]===entry[1][0]&&prev[1][1]===entry[1][1])entry[1]=prev[1];
+    if(items[i].manualHeight)entry.push(true);
+    else if(prev&&prev.length===entry.length&&prev[1][0]===entry[1][0]&&prev[1][1]===entry[1][1])entry[1]=prev[1];
     if(prev&&k==='guns'){entry[9]=prev[9];entry[10]=(prev[10]&21)|(entry[10]&10)}
     return [key,entry]
    })
@@ -247,7 +266,7 @@
   }
   applying=true;
   try{
-   if(first){$('map').selectedIndex=mapIndex;openScene({shared:saved})}
+   if(first){selectMap(mapIndex);openScene({shared:saved})}
    else{const focus=gunFocus;resetMenu();restoreScene(saved);gunFocus=focus;update()}
    guns.forEach((v,i)=>v.liveId=state.guns[i][0]);targets.forEach((v,i)=>v.liveId=state.points[i][0])
   }finally{applying=false;restrictions()}
@@ -275,7 +294,7 @@
   return result
  }
  async function request(body){
-  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({protocol:1,identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
+  const r=await fetch('api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({protocol:1,manualHeights:true,identity:room?.identity,...body}),signal:AbortSignal.timeout(12000)});
   if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sessions unavailable here. Use Import / Export for text exchange.');
   const protocol=r.headers.get('x-gridline-protocol');
   supportsDelta=protocol==='1';
@@ -374,7 +393,10 @@
  function controls(on){
   $('undoMarker').textContent=on?'Undo my edit':'Undo delete';
   if(!on||room?.stopped)$('undoMarker').disabled=true;
-  $('map').disabled=$('shareIn').disabled=$('clear').disabled=$('demo').disabled=on;
+  $('map').disabled=on;
+  $('map').title=on?'The session map is fixed. Leave to choose another map.':'';
+  if(on)restrictions();
+  else for(const id of ['shareIn','clear','demo']){$(id).disabled=false;$(id).title=''}
   for(const id of editControls)$(id).disabled=!!on&&viewer();
   $('roomEntry').hidden=on;$('roomActive').hidden=!on;
   $('roomOpen').textContent=on?'Room · '+room.role:'Sessions'
@@ -418,7 +440,7 @@
  }
  function leave(){
   const departure=room.stopped?null:request({action:'leave',code:room.code}).catch(()=>{});
-  clearTimeout(room.pingTimer);forget();const personal=room.personal;room=null;clearTimeout(timer);controls(false);
+  clearTimeout(room.pingTimer);forget();previousImport=null;const personal=room.personal;room=null;clearTimeout(timer);controls(false);
   for(const k of ['editCode','viewCode','hostCode'])$(k).value='';
   dialog.close();applyShared(personal);network();report('');return departure
  }

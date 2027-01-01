@@ -7,3 +7,4 @@ node_modules/
 Gridline-*.html
 __pycache__/
 dist/
+.gridline-cache/

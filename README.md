@@ -82,7 +82,7 @@ Run node tests/cache.mjs for cache migration and download paths. When replacing 
 
 ## Build 19
 
-Controls collapses the desktop sidebar. On screens up to 850 pixels wide, use Controls to open a drawer and Back to map or Escape to dismiss it. Workspaces saves named snapshots in local browser storage. Opening a snapshot requires leaving any active room. Share map remains the portable backup. File URLs may have separate storage for each filename, so export before upgrading or moving a local HTML file.
+Controls collapses the desktop sidebar. On screens up to 850 pixels wide, use Controls to open a drawer and Back to map or Escape to dismiss it. Workspaces saves named snapshots in local browser storage. Joining or resuming selects the room map automatically. Hosts and unrestricted editors can open a Workspace for that map, import data, clear positions or load an example. These changes affect everyone. To use another map, open it before creating a new room. Import / Export remains the portable backup. File URLs may have separate storage for each filename, so export before upgrading or moving a local HTML file.
 
 ## Build 20
 
@@ -98,7 +98,7 @@ Choose editor permissions under Sessions and select Apply permissions.
 
 - All markers and wind is the default. New markers retain their creator even when others edit them.
 - Own markers only lets editors add markers and change or delete those they created. The host and moderators control wind and can edit every marker. Markers present at creation belong to the host.
-- View only pauses editor changes while the host and moderators retain control. Viewer invitations always remain read-only.
+- View only pauses editor changes while the host and moderators retain control. Viewer invitations always remain read-only. Viewers can still use their personal map images, elevation files, display preferences and terrain observations. Right-click or long-press to copy a grid callout or center the map.
 
 Permissions apply to everyone using the editor invitation. The server rejects unauthorized changes. A rejected batch restores the shared scene, so wait for synchronization before changing the policy. Same-tab recovery retains the player's identity. Signing in with the same account restores ownership. The host can manage markers left by departed players. Close and recreate the room to invalidate shared invitations.
 
@@ -163,7 +163,7 @@ The map status shows pending changes, synchronization, retry delays and successf
 
 ## 0.26 · Map controls
 
-Open Markers to filter guns, points and friendlies. Words match across ID, name, team, grid and type. Select a result or press Enter to center a placed marker. Unplaced entries remain selectable.
+Open Marker List to filter guns, points and friendlies. Words match across ID, name, team, grid and type. Select a result or press Enter to center a placed marker. Unplaced entries remain selectable.
 
 Automatic labels use short IDs when names cannot fit. Large text increases font size. Selected only keeps the active point, selected gun and team pings. Browser preferences remember label mode, card visibility and terrain shading. Explicit workspace views still apply when opened.
 
@@ -173,7 +173,7 @@ Pinch to zoom and pan with two fingers. A second contact cancels a pending marke
 
 The current manifest covers 31 of 41 maps. The 29 PNGs and nine grids overlap on seven maps. Kolguyev, Zarichne, Arland, Yunakivka, Ruha, Rostov, Grotov, Chervonopilia, Lysychansk and Kupiansk lack packaged elevation. Dunaj is relief only.
 
-On those ten maps, open Controls → Optional overrides → Elevation PNG. Import a compatible ArmaCalc elevation image and select Save elevation on device. Check the displayed map and expected dimensions before importing. The app checks the PNG header, dimensions and decode. It cannot establish that the pixels represent the right map or elevation scale. Only use a trusted matching file.
+On those ten maps, open Controls → Map & Elevation Data → Elevation PNG. Import a compatible ArmaCalc elevation image and select Save elevation on device. Check the displayed map and expected dimensions before importing. The app checks the PNG header, dimensions and decode. It cannot establish that the pixels represent the right map or elevation scale. Only use a trusted matching file.
 
 The saved copy is local to this browser and hosted site path. Forget saved PNG removes it from future loads. The current map keeps its active data until reset. Browser storage can be cleared or evicted. Keep original files for offline use. The standalone file still supports the adjacent Terrain folder.
 
@@ -192,3 +192,11 @@ Run node tests/protocol.mjs to reproduce the payload comparison. With 32 points 
 The portable server checks resolved file paths against the public directory, keeps room storage outside it, and sends anti-framing and referrer headers. Keep the public directory read-only to untrusted users. The room API also checks update revisions, protocol compatibility and relative ordering of markers protected by the ownership policy.
 
 Elevation coverage remains at 31 of 41 maps. No new terrain dataset was added.
+
+## Elevation and terrain in 0.30
+
+After placing a marker without a height, enter meters or choose Skip. Use the elevation shortcut beside Pan to return later. A manual height follows a marker when moved on the map. Choose Keep or correct the value. Clearing the manual checkbox restores automatic terrain sampling where available.
+
+Grid checked refers to the sampled game terrain. Buildings and other objects can still be missing. If target terrain is unavailable, an explicit manual target height can provide a 20 m airburst estimate where the game model supports it. The intervening path remains unchecked. An unknown height stays blank.
+
+Open Terrain observation in Controls for the selected gun and point. Enter an intermediate distance from the gun and a terrain height in meters. The result applies at one position only. It cannot verify the whole path. Each pair has one personal sample for its current coordinates. It is available during multiplayer, stays out of room updates and exports, and clears when the scene reopens.

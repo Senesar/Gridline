@@ -1,5 +1,6 @@
 """Run real browser checks against a loopback-only server and an extracted offline ZIP."""
 import functools
+import re
 import secrets
 import subprocess
 import threading
@@ -58,10 +59,23 @@ def check(browser, url, width, height, offline=False):
         if offline:
             expect(page.locator('#terrain')).to_contain_text('Estimated terrain',timeout=90000)
             assert page.evaluate('preview.some(([image])=>image.naturalWidth>0)')
-            page.select_option('#map',index=22)
+            page.select_option('#map',value='22')
             expect(page.locator('#terrain')).to_contain_text('marnivka.png',timeout=60000)
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
+        if not offline and width==820:
+            # Verify the actual worker loads its dependencies and finishes a tiny scan.
+            assert page.evaluate('''() => new Promise((resolve,reject)=>{
+              const worker=new Worker('coverage.js');
+              const timer=setTimeout(()=>{worker.terminate();reject(Error('Coverage worker timed out'))},15000);
+              worker.onerror=e=>{clearTimeout(timer);worker.terminate();reject(Error(e.message))};
+              worker.onmessage=({data})=>{
+                if(data.done){clearTimeout(timer);worker.terminate();resolve(true)}
+              };
+              worker.postMessage({item:gun(),w:W(),weather:{speed:0,from:0},map:M,
+                view:{x:0,y:20,s:1,width:20,height:20,step:10},
+                terrain:{n:2,step:Math.max(M[3],M[4]),lo:0,hi:10,nodes:[0,0,0,0]}})
+            })''')
         if offline:
             page.check('#pinHeight1')
             page.fill('#f5','-4.25')
@@ -98,6 +112,11 @@ def check(browser, url, width, height, offline=False):
         page.press('#markerFilter','Enter')
         assert not page.locator('#markerList').is_visible()
         assert page.evaluate('zoom>=4')
+        if not offline:
+            # The selected gun starts a deferred coverage scan. Verify a real result
+            # before navigation can cancel the worker's script requests.
+            expect(page.locator('#coverage')).to_have_text(
+                re.compile('Sampling terrain|Sample spacing'),timeout=30000)
         page.click('#shareMap')
         assert page.input_value('#shareBlock').startswith('GL1.')
         page.keyboard.press('Escape')
@@ -118,14 +137,27 @@ console.log(server.address().port);"""
         server = subprocess.Popen(['node','--input-type=module','-e',command,db],
                                   stdout=subprocess.PIPE,text=True)
         clients=[]
+        totals = dict(requests=0, sent=0, received=0)
+        def count_room(request):
+            if request.url.endswith('/api/rooms'):
+                sizes = request.sizes()
+                totals['requests'] += 1
+                totals['sent'] += sizes['requestBodySize']
+                totals['received'] += sizes['responseBodySize']
         try:
             url=f'http://127.0.0.1:{int(server.stdout.readline())}/'
             for name in ('Host','Editor'):
                 page=browser.new_page(service_workers='block',viewport={'width':1440,'height':900})
                 clients.append(page)
+                page.on('requestfinished',count_room)
                 page.route('https://**/*',lambda route: route.abort())
                 page.goto(url,wait_until='domcontentloaded')
+                if name=='Editor':
+                    page.select_option('#map',value='1')
                 page.evaluate('demo()')
+                if name=="Host":
+                    page.check("#pinHeight0")
+                    page.fill("#f2","0")
                 page.click('#roomOpen')
                 page.fill('#playerName',name)
                 page.fill('#playerPass',secrets.token_urlsafe(20))
@@ -140,14 +172,42 @@ console.log(server.address().port);"""
                 expect(page.locator('#playerPass')).to_have_value('')
                 page.keyboard.press('Escape')
             host,editor=clients
+            expect(editor.locator('#pinHeight0')).to_be_checked()
+            assert editor.input_value('#map') == host.input_value('#map') == '4'
+            assert editor.evaluate("""M===maps[4] && mapOrder.every((id,i)=>!i ||
+                maps[mapOrder[i-1]][0].localeCompare(maps[id][0],'en',{numeric:true,sensitivity:'base'})<=0)""")
+            assert host.evaluate("$('direction').closest('label').nextElementSibling.contains($('wind'))")
+            editor.click('#obsTitle')
+            editor.fill('#obsDistance','100')
+            editor.fill('#obsHeight','0')
+            editor.click('#obsApply')
+            expect(editor.locator('#obsTitle')).to_contain_text('1 sample')
+            expect(host.locator('#obsTitle')).not_to_contain_text('1 sample')
+            editor.click('#obsTitle')
+            host.click('#openSlots')
+            host.fill('#slotName','Original')
+            host.click('#slotSave')
+            host.keyboard.press('Escape')
             editor.context.set_offline(True)
             expect(editor.locator('#webStatus')).to_contain_text('offline')
+            editor.check('#pinHeight1')
+            editor.fill('#f5','0')
+            editor.click('#target')
+            bounds = editor.locator('#c').bounding_box()
+            editor.locator('#c').click(position=dict(x=bounds['width']/2+84,y=bounds['height']/2))
+            expect(editor.locator('#obsTitle')).not_to_contain_text('1 sample')
+            expect(editor.locator('#entryLabel')).to_contain_text('Review height')
+            expect(editor.locator('#entryHeight')).to_have_value('0')
+            editor.fill('#entryHeight','-12')
+            editor.click('#saveHeight')
+            expect(editor.locator('#heightEntry')).to_be_hidden()
             editor.fill('#pointName','Local edit')
             host.fill('#gunNameField','Remote edit')
             expect(host.locator('#webStatus')).to_contain_text('r2',timeout=15000)
             editor.context.set_offline(False)
             expect(editor.locator('#gunNameField')).to_have_value('Remote edit',timeout=25000)
             expect(host.locator('#pointName')).to_have_value('Local edit',timeout=25000)
+            expect(host.locator('#f5')).to_have_value('-12')
             editor.reload(wait_until='domcontentloaded')
             editor.click('#roomOpen')
             editor.click('#resumeRoom')
@@ -155,11 +215,24 @@ console.log(server.address().port);"""
             editor.keyboard.press('Escape')
             expect(editor.locator('#pointName')).to_have_value('Local edit')
             expect(editor.locator('#gunNameField')).to_have_value('Remote edit')
+            expect(editor.locator('#pinHeight1')).to_be_checked()
+            expect(editor.locator('#f5')).to_have_value('-12')
+            editor.uncheck('#pinHeight1')
+            expect(host.locator('#pinHeight1')).not_to_be_checked(timeout=25000)
+            host.click('#openSlots')
+            host.click('#slotLoad')
+            host.click('#actionSave')
+            expect(host.locator('#workspaces')).not_to_be_visible()
+            expect(editor.locator('#gunNameField')).to_have_value('',timeout=25000)
+            expect(editor.locator('#pointName')).to_have_value('')
+            expect(editor.locator('#f2')).to_have_value('0')
             host.click('#roomOpen')
             host.click('#endRoom')
             host.click('#actionSave')
             expect(editor.locator('#webStatus')).to_contain_text('Session ended',timeout=25000)
+            print('Room body bytes and completed requests', totals)
             print('Two-browser room, offline conflict recovery, reload and closure passed')
+            return totals
         finally:
             for page in clients:
                 page.close()

@@ -51,7 +51,7 @@ function placeMarker(kind,source,p){
   else guns.push(copy);
   pickGun(guns.length-1)
  }
- choose(3)
+ choose(3);offerHeight(kind)
 }
 async function copyCall(text){
  try{await navigator.clipboard.writeText(text);message('Copied · '+text)}
@@ -63,6 +63,7 @@ function menuAction(action){
  if(action==='ping')return globalThis.roomPing?.(p);
  if(action==='copy')return copyCall(callout(c));
  if(action==='center'){center=p.slice(0,2);draw();return}
+ if(globalThis.gridViewer?.()||item&&globalThis.gridLocked?.(kind,item))return;
  if(!item){
   if(action==='gun')placeMarker(0,gun(),p);
   else if(markerKinds.includes(action))placeMarker(1,{kind:action},p);
@@ -85,18 +86,20 @@ function menuAction(action){
  if(action==='move')choose(kind?1:0)
 }
 function showMenu(e){
- e.preventDefault();if(drag||globalThis.gridViewer?.())return;
+ e.preventDefault();if(drag)return;
  cancelCopy();closeMenu();
  const hit=markerAt(e.offsetX,e.offsetY,e.pointerType==="touch");
  const item=hit?(hit.kind?targets:guns)[hit.i]:null;
- if(item&&globalThis.gridLocked?.(hit.kind,item)){message('This marker belongs to another player');return}
+ const readOnly=!!globalThis.gridViewer?.()||!!(item&&globalThis.gridLocked?.(hit.kind,item));
  const p=item?item.p:world(e.offsetX,e.offsetY);if(!valid(p))return;
  context={kind:hit?.kind,item,p:p.slice()};
  $('gridTip').hidden=true;
  $('menuHeading').textContent=item?(hit.kind?pointName(item):gunName(item)):'Map position';
  $('menuGrid').textContent=gridRead(p);
  $('pingHere').hidden=!globalThis.roomPing?.();
- $('markerOps').hidden=!item;$('emptyOps').hidden=!!item;
+ $('markerOps').hidden=!item||readOnly;$('emptyOps').hidden=!!item||readOnly;
+ $('menuDelete').hidden=!item||readOnly;
+ $('menuAccess').hidden=!readOnly;
  const box=$('mapMenu');box.hidden=false;
  box.style.maxHeight=Math.max(90,canvas.clientHeight-12)+'px';
  box.style.left=Math.max(5,Math.min(e.offsetX,canvas.clientWidth-box.offsetWidth-6))+'px';

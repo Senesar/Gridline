@@ -6,11 +6,22 @@ const imports={}, terrainFiles=new Map();
 const $=id=>document.getElementById(id),canvas=$('c'),ctx=canvas.getContext('2d');
 let M,background,heights,zoom=1,center,mode=0,drag=null,epoch=0;
 const W=()=>profiles[$('w').selectedIndex],A=()=>W().ammo[$('a').selectedIndex];
-function options(id,items){$(id).replaceChildren(...items.map((s,i)=>new Option(s,i)))}
+function options(id,items,values){
+ const select=$(id);
+ // Marker selection is set by the caller. Ammo and ring menus must still reset.
+ if((id==='gun'||id==='which')&&select.options?.length===items.length&&
+    items.every((label,i)=>select.options[i].textContent===label))return;
+ select.replaceChildren(...items.map((s,i)=>new Option(s,values?.[i]??i)))
+}
 const initialWeapon=profiles[0];
 profiles.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
 const defaultIndex=profiles.indexOf(initialWeapon);
-options('w',profiles.map(w=>w.name));options('map',maps.map((m,i)=>(terrainData[i]||hosted?.heights.includes(i)?'◆ ':'')+m[0]));$('map').selectedIndex=4;
+// Sort labels only. Terrain packs and embedded saves use stable catalog indices.
+const mapOrder=maps.map((_,i)=>i).sort((a,b)=>maps[a][0].localeCompare(maps[b][0],'en',{numeric:true,sensitivity:'base'}));
+function selectMap(id){$('map').selectedIndex=mapOrder.indexOf(id)}
+options('w',profiles.map(w=>w.name));
+options('map',mapOrder.map(i=>(terrainData[i]||hosted?.heights.includes(i)?'◆ ':'')+maps[i][0]),mapOrder);
+selectMap(4);
 function rings(){options('r',A().rings.map(r=>'Ring '+r[0]));update()}
 function ammo(){options('a',W().ammo.map(a=>a.name));rings()}
 for(const [i,title] of ['Gun','T · Target'].entries()){
@@ -18,7 +29,7 @@ for(const [i,title] of ['Gun','T · Target'].entries()){
  $('fields').insertAdjacentHTML('beforeend','<div class=row><label id=pinLabel'+i+'><input style="width:auto" type=checkbox id=pinHeight'+i+'> Manual '+(i?'point':'gun')+' height</label><small id=heightStatus'+i+'></small></div>');
  $('pinHeight'+i).onchange=()=>{
   const marker=i?targets[active]:gun();
-  if(globalThis.gridRoomActive?.())return;
+  if(globalThis.gridLocked?.(i,marker))return;
   marker.manualHeight=$('pinHeight'+i).checked;
   if(!marker.manualHeight&&!heights)fields[i*3+2].value='';
   $('ex').textContent='';
@@ -28,11 +39,10 @@ for(const [i,title] of ['Gun','T · Target'].entries()){
 }
 const fields=Array.from({length:6},(_,i)=>$('f'+i));
 const point=i=>fields.slice(3*i,3*i+3).map(f=>f.valueAsNumber);
-function valid([x,y]){return x>=0&&x<=M[3]&&y>=0&&y<=M[4]}
 // Keep a stable numeric identifier even when another row is deleted.
 let targets=[],active=0,serial=0;
 const cache=new Map();
-function resetTargets(){serial=1;targets=[{id:1,p:[NaN,NaN,NaN]}];active=0;cache.clear()}
+function resetTargets(){observations.clear();observationKey=null;serial=1;targets=[{id:1,p:[NaN,NaN,NaN]}];active=0;cache.clear()}
 function selectTarget(index){gunFocus=false;
  active=index;targets[index].p.forEach((v,i)=>fields[i+3].value=Number.isFinite(v)?v:'');
  choose(3);update();
@@ -154,14 +164,6 @@ function loadPreview(recover=false){
  }
  $('expected').textContent=M[2].split('/').pop().toLowerCase()+' · '+M[7]+' × '+M[8];
 }
-function elevation(p){
- if(!valid(p)||!(heights||builtIn))return NaN;
- if(!heights||heights.nodes)return sampleGrid(heights||builtIn,p[0],p[1]);
- const x=pixelIndex(p[0],M[3],heights.canvas.width),y=pixelIndex(M[4]-p[1],M[4],heights.canvas.height);
- const k=(y*heights.canvas.width+x)*4;
- const pixels=heights.pixels;
- return pixels[k+3]===255?terrainHeight(pixels[k],pixels[k+2],M):NaN;
-}
 // Cache by numerical inputs to avoid repeating all simulations on selection changes.
 // Reforger scene state. Coordinates and elevations stay unrounded until formatted.
 let guns=[],selected=0,builtIn=null,overlays=[];
@@ -208,7 +210,7 @@ function openScene(options={}){resetMenu();
  $('gridTip').hidden=true;stopScan();
  openingScene=true;
  try{
-  M=maps[$('map').selectedIndex];resetImages();fit();clearPoints();
+  M=maps[mapOrder[$('map').selectedIndex]];resetImages();fit();clearPoints();
   if(options.view){
    const [x,y,z,hidden,bands,manual]=options.view;
    center=[x,y];zoom=z;$('cards').hidden=hidden;$('showCards').textContent=hidden?'Show cards':'Hide cards';
@@ -293,22 +295,66 @@ function readWind(){
  const speed=$('wind').valueAsNumber,from=$('direction').valueAsNumber;
  return speed>=0&&Number.isFinite(speed)&&from>=0&&from<=360?{speed,from}:null
 }
+// Local annotations never change shared markers or the underlying elevation grid.
+const observations=new Map();
+let observationKey=null;
+function pairKey(item,t){
+ return JSON.stringify([M[0],item.id,t.id,...item.p.slice(0,2),...t.p.slice(0,2)])
+}
+function observationPanel(){
+ const item=gun(),t=targets[active],key=pairKey(item,t),obs=observations.get(key);
+ const distance=Math.hypot(item.p[0]-t.p[0],item.p[1]-t.p[1]);
+ const ready=valid(item.p)&&valid(t.p)&&distance>0&&t.kind!=='friendly';
+ if(key!==observationKey){
+  observationKey=key;
+  $('obsDistance').value=obs?.at??'';$('obsHeight').value=obs?.height??''
+ }
+ $('obsTitle').textContent='Terrain observation · G'+item.id+' / T'+t.id+(obs?' · 1 sample':'');
+ $('obsApply').disabled=!ready;$('obsClear').disabled=!obs;
+ const row=warningRows.find(r=>r.index===active);
+ $('obsStatus').textContent=!ready?'Place a gun and a non-friendly point first.':
+  !obs?'Enter a distance between 0 and '+fixed(distance)+' m, excluding both endpoints.':
+  !row?.hits.length?'Sample saved locally. No game arc available.':
+  row.hits.map(h=>h.arc+' · '+(h.gap===null?'Sample beyond track':h.gap<=0?'At or below terrain here':fixed(h.gap)+' m above this sample')).join(' / ')+'. Other terrain is unknown from this sample.'
+}
+$('obsForm').onsubmit=e=>{
+ e.preventDefault();
+ const item=gun(),t=targets[active],key=pairKey(item,t);
+ const at=$('obsDistance').valueAsNumber,height=$('obsHeight').valueAsNumber;
+ if(key!==observationKey||$('obsApply').disabled)return;
+ if(!(at>0&&at<Math.hypot(item.p[0]-t.p[0],item.p[1]-t.p[1])&&height>=-899&&height<=10000)){
+  $('obsStatus').textContent='Use a distance strictly between the markers and a height from −899 to 10,000 m.';return
+ }
+ // Retain one current sample per numbered pair, even after repositioning.
+ for(const old of observations.keys()){
+  const [,g,p]=JSON.parse(old);
+  if(g===item.id&&p===t.id)observations.delete(old)
+ }
+ observations.set(key,{at,height});update()
+};
+$('obsClear').onclick=()=>{observations.delete(observationKey);observationKey=null;update()};
 let warningRows=[];
-function getAnalysis(o,t,d,bearing,wind,item=gun()){
+function getAnalysis(o,t,d,bearing,wind,item=gun(),target=targets[active]){
+ const obs=observations.get(pairKey(item,target));
  const w=profiles[item.w],a=w.ammo[item.a],r=a.rings[item.r];
- const key=[item.w,item.a,item.r,item.burst,!!(heights||builtIn),...o,...t,wind.speed,wind.from,epoch].join('/');
+ const key=[item.w,item.a,item.r,item.burst,!!target.manualHeight,obs?.at,obs?.height,!!(heights||builtIn),...o,...t,wind.speed,wind.from,epoch].join('/');
  if(cache.has(key))return cache.get(key);
  const east=(t[0]-o[0])/d,north=(t[1]-o[1])/d;
  const relative=(wind.from-bearing)*Math.PI/180;
  const air={speed:wind.speed,forward:-wind.speed*Math.cos(relative),right:-wind.speed*Math.sin(relative)};
  const unsupported=a.params.length>3&&wind.speed>0;
  const sample=heights||builtIn?(x,z)=>elevation([o[0]+east*x+north*z,o[1]+north*x-east*z]):null;
- const ground=sample?.(d,0);
+ const surface=sample?.(d,0);
+ const estimated=!Number.isFinite(surface)&&target.manualHeight===true&&Number.isFinite(t[2]);
+ const ground=estimated?t[2]:surface;
  const burstMode=item.burst&&Number.isFinite(ground)&&!unsupported&&d>80*.9144;
  const hits=sceneArcs(w,a,r,d,o[2],t[2],air,bearing,burstMode?ground:null);
  for(const hit of hits){
   const path=solve(w,a,r,d,o[2],t[2],{...hit,wind:air,path:[]});
   const v=inspectTrack(path,hit.time,d,sample);
+  hit.gap=observedGap(path,hit.time,obs);
+  hit.estimated=estimated&&hit.raised;
+  if(estimated||hit.gap!==null&&hit.gap<=0)v.unknown=true;
   hit.east=(v.along-d)*east+v.side*north;hit.north=(v.along-d)*north-v.side*east;
   hit.az??=bearing;
   hit.check=v;hit.unsupported=unsupported;
@@ -325,12 +371,14 @@ function describe(hit,d,wind){
  }
  if(wind.speed)lines.push(hit.unsupported?'<span class=warn>Still-air only · rocket</span>':'<span>Wind corrected</span>');
  if(v.block!==null)lines.push('<span class=warn>BLOCKED · '+whole(d-v.block)+' m short</span>');
- else if(v.unknown)lines.push('<span class=dim>Terrain unchecked</span>');
+ else if(v.unknown)lines.push('<span class=dim>Game estimate · Terrain unchecked</span>');
  else if(v.along<d-shortLimit)lines.push('<span class=dim>Track ends short</span>');
- else lines.push('<span class=ok>No early obstruction detected</span>');
+ else lines.push('<span class=ok>Grid checked · No early obstruction detected</span>');
+ if(hit.gap!=null)lines.push('<span class=warn>One sample only · '+(hit.gap<=0?'At or below terrain':fixed(hit.gap)+' m above terrain')+'</span>');
  if($('burst').checked){
   if(v.burst!==null)lines.push('<span class=warn>AIRBURST FAIL · '+whole(d-v.burst)+' m short</span><span>'+(v.intervening?'Intervening terrain':'20 m threshold before target')+'</span>');
   else if(v.block!==null)lines.push('<span class=warn>Stopped by terrain</span>');
+  else if(hit.estimated)lines.push('<span class=dim>AB estimate · 20 m above manual height · Path unchecked</span>');
   else if(v.unknown||v.along<d-shortLimit)lines.push('<span class=dim>Airburst unchecked</span>');
   else if(hit.raised)lines.push('<span class=ok>Airburst · 20 m above target terrain</span>');
   else lines.push('<span class=dim>'+(d<=80*.9144?'Inside 80 yd':'Ground reference · airburst unavailable')+'</span>');
@@ -344,13 +392,13 @@ function renderBoard(){
  const limits=ranges(g);
  $('mapStatus').innerHTML=valid(o)&&$('circles').checked?'<span>G'+g.id+' · level ground reference</span>'+ (limits.some(r=>r.edges)?'<span>Wind-adjusted outlines</span>':limits.map(r=>'<span class="'+r.arc.toLowerCase()+'">'+r.arc+' '+fixed(r.min)+'–'+fixed(r.max)+' m</span>').join('')):'';
  $('limits').innerHTML='<small>G'+g.id+' · Still-air reference · min / max</small>'+ranges(g).map(v=>'<div class="'+v.arc.toLowerCase()+'">'+v.arc+' · '+fixed(v.min)+' / '+fixed(v.max)+' m</div>').join('')+'<small>Zero = center · rings may overlap</small>';
- $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Verify manual elevations after moving markers. Terrain and airburst checks unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
+ $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Verify manual elevations after moving markers. Game estimates only. Terrain and airburst checks unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
  for(const [i,t] of targets.entries()){
   if(t.kind==='friendly'){t.shown=false;continue}
   const p=t.p,[d,bearing]=geometry(p[0]-o[0],p[1]-o[1]);
   const ready=valid(o)&&valid(p)&&d>0;
   const z=[o[2],p[2]].every(n=>Number.isFinite(n)&&n>=-899&&n<=10000);
-  const hits=ready&&z&&wind?getAnalysis(o,p,d,bearing,wind):[];
+  const hits=ready&&z&&wind?getAnalysis(o,p,d,bearing,wind,g,t):[];
   // Use the actual height-aware result when possible. A flat ring is
   // only a reference and cannot reject a valid downhill result.
   const nominal=limits.some(r=>d>=r.min&&d<=r.max);
@@ -360,10 +408,48 @@ function renderBoard(){
   warningRows.push({index:i,az:bearing,d,hits});
  }
 }
+// Transient prompt bound to the exact marker and position, never to a display ID alone.
+let heightOffer=null;
+function dismissHeight(){
+ heightOffer=null;$('heightEntry').hidden=true
+}
+function offerHeight(kind,before){
+ const item=kind?targets[active]:gun(),[x,y,z]=item.p;
+ dismissHeight();
+ if(!valid(item.p)||before&&before[0]===x&&before[1]===y)return;
+ const carried=item.manualHeight&&Number.isFinite(z);
+ if(Number.isFinite(z)&&!carried)return;
+ heightOffer={kind,item,x,y,z,carried};
+ $('entryHeight').value=carried?z:'';
+ $('entryLabel').textContent=(kind?'T':'G')+item.id+(carried?' moved · Review height (m)':' · Optional height (m)');
+ $('skipHeight').textContent=carried?'Keep':'Skip';
+ refreshHeightOffer()
+}
+function refreshHeightOffer(){
+ if(!heightOffer)return false;
+ const {item,kind,x,y,z,carried}=heightOffer;
+ if(item!==(kind?targets[active]:gun())||item.p[0]!==x||item.p[1]!==y||
+    !Object.is(z,item.p[2])||carried&&!item.manualHeight||globalThis.gridLocked?.(kind,item)){
+  dismissHeight();return false
+ }
+ $('heightEntry').hidden=!carried&&terrainPending.has(epoch);
+ return !$('heightEntry').hidden
+}
+$('skipHeight').onclick=dismissHeight;
+$('heightEntry').onsubmit=e=>{
+ e.preventDefault();
+ if(!refreshHeightOffer())return;
+ const value=$('entryHeight').valueAsNumber;
+ if(!Number.isFinite(value)||value< -899||value>10000)return;
+ const {kind,item}=heightOffer;
+ dismissHeight();item.manualHeight=true;fields[kind*3+2].value=value;
+ $('ex').textContent='';update()
+};
 function showMissingElevation(){
+ refreshHeightOffer();
  for(const [i,item] of [gun(),targets[active]].entries()){
   const button=$(i?'enterTargetHeight':'enterGunHeight');
-  button.hidden=(!!heights&&!!globalThis.gridRoomActive?.())||terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
+  button.hidden=terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
     !!globalThis.gridViewer?.()||!!globalThis.gridLocked?.(i,item);
   button.textContent='Enter '+(i?'T':'G')+item.id+' elevation';
  }
@@ -373,7 +459,7 @@ for(const [i,id] of ['enterGunHeight','enterTargetHeight'].entries()){
   if(expanded)$('expand').onclick();
   if($('sidebar').hidden)$('toggleControls').onclick();
   const field=fields[i*3+2];
-  if(field.readOnly&&!globalThis.gridRoomActive?.()){
+  if(field.readOnly){
    $('pinHeight'+i).checked=true;$('pinHeight'+i).onchange()
   }
   field.scrollIntoView?.({block:'center'});field.focus();
@@ -388,7 +474,6 @@ function update(){
  for(const [idx,t] of [item,targets[active]].entries()){
   const f=fields[idx*3+2],manual=!!t.manualHeight;
   $('pinHeight'+idx).checked=manual;
-  $('pinLabel'+idx).hidden=!!globalThis.gridRoomActive?.();
   $('heightStatus'+idx).textContent=!Number.isFinite(t.p[2])?'Unknown':manual||!heights?'Manual':'Terrain';
   f.readOnly=!!heights&&!manual;
   if(f.readOnly)f.value=Number.isFinite(t.p[2])?fixed(t.p[2]):'';
@@ -400,7 +485,7 @@ function update(){
  if($('pointName').value!==(current.name||''))$('pointName').value=current.name||'';
  $('pointKind').selectedIndex=Math.max(0,markerKinds.indexOf(current.kind));
  $('target').textContent='Move '+(current.kind==='friendly'?'F':'T')+current.id;$('origin').textContent='Move G'+item.id;
- $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();quickView();showMissingElevation();draw();saveScene()
+ $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();observationPanel();quickView();showMissingElevation();draw();saveScene()
 }
 let dismissedTerrain=-1,terrainTimer;
 const terrainPending=new Map();
@@ -576,18 +661,16 @@ $('origin').onclick=()=>choose(0);$('target').onclick=()=>choose(1);
 $('w').onchange=ammo;$('a').onchange=rings;$('r').onchange=$('unit').onchange=update;
 $('fields').oninput=e=>{
  if(!fields.includes(e.target))return;
- if(!globalThis.gridRoomActive?.()){
-  if(e.target===fields[2])gun().manualHeight=true;
-  if(e.target===fields[5])targets[active].manualHeight=true
- }
+ if(e.target===fields[2])gun().manualHeight=true;
+ if(e.target===fields[5])targets[active].manualHeight=true;
  // Only the example uses placeholder heights. A typed zero is valid.
  if($('ex').textContent&&!heights){
   for(const f of [fields[2],fields[5]])if(f!==e.target)f.value='';
  }
  $('ex').textContent='';update()
-};$('demo').onclick=()=>{if(!hasScene())demo();else pageAction('Load example','This replaces all positions on this map.','Load example',demo)};
+};$('demo').onclick=()=>{if(!hasScene()&&!globalThis.gridRoomMap?.())demo();else pageAction('Load example',globalThis.gridRoomMap?.()?'Replace all positions for everyone in this session?':'This replaces all positions on this map.','Load example',()=>{if(!$('demo').disabled)demo()})};
 function hasScene(){return [...guns,...targets].some(item=>valid(item.p))}
-$('clear').onclick=()=>{if(!hasScene())clearPoints();else pageAction('Clear map','Remove all guns and points from '+M[0]+'?','Clear map',clearPoints)};
+$('clear').onclick=()=>{if(!hasScene()&&!globalThis.gridRoomMap?.())clearPoints();else pageAction('Clear map','Remove all guns and points from '+M[0]+(globalThis.gridRoomMap?.()?' for everyone in this session?':'?'),'Clear map',()=>{if(!$('clear').disabled)clearPoints()})};
 $('swap').onclick=()=>{const old=fields.map(f=>f.value);[gun().manualHeight,targets[active].manualHeight]=[targets[active].manualHeight,gun().manualHeight];fields.forEach((f,i)=>f.value=old[(i+3)%6]);update()};
 $('plus').onclick=()=>scale(2);$('minus').onclick=()=>scale(.5);$('fit').onclick=fit;
 $('help').onclick=()=>$('guide').showModal();
@@ -660,7 +743,7 @@ canvas.onpointerdown=e=>{
  if(blocked||globalThis.gridViewer?.())hit=null;
  drag={blocked,id:e.pointerId,x:e.offsetX,y:e.offsetY,center,s:view().s,hit,before:hit?[...(hit.kind?targets[active]:gun()).p]:null};
  canvas.style.cursor='grabbing';
- if(e.pointerType==='touch'&&!pendingCopy&&!globalThis.gridViewer?.()){
+ if(e.pointerType==='touch'&&!pendingCopy){
   const held=drag;
   held.timer=setTimeout(()=>{
    if(drag!==held||held.moved)return;
@@ -698,6 +781,7 @@ function finishDrag(cancel){
  if(d?.hit&&d.moved){
   if(cancel)d.before.forEach((n,j)=>fields[3*d.hit.kind+j].value=Number.isFinite(n)?fixed(n):'');
   update();
+  if(!cancel)offerHeight(d.hit.kind,d.before)
  }
 }
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(!releaseFinger(e)&&drag?.id===e.pointerId)finishDrag(true)};
@@ -721,7 +805,8 @@ canvas.onpointerup=e=>{
  $('ex').textContent='';
  if(mode===2&&!e.shiftKey&&valid(point(1))){if(!addTarget())return;choose(2)}
  const i=e.shiftKey?0:Math.min(1,mode);gunFocus=i===0;
- p.forEach((n,j)=>fields[i*3+j].value=+fixed(n));choose(mode===2?2:3);update();
+ const before=point(i);
+ p.forEach((n,j)=>fields[i*3+j].value=+fixed(n));choose(mode===2?2:3);update();offerHeight(i,before);
 };
 for(const f of [...fields,$('wind'),$('direction')]){
  f.oninput=()=>{if(f.value.includes('.')&&f.value.split('.')[1].length>2)f.value=+fixed(f.valueAsNumber);if(f===$('wind')||f===$('direction'))update()};
@@ -747,6 +832,7 @@ document.onkeydown=e=>{
  if($('markerList').open||$('sightDialog').open||$('workspaces').open||$('cacheDialog')?.open||$('rooms')?.open||$('shareDialog').open||$('guide').open||$('actionPanel').open)return;
  if(e.key==='Escape'&&!$('shade').hidden){$('closeControls').onclick();return}
  if(e.key==='Escape'&&context){closeMenu();return}
+ if(e.key==='Escape'&&heightOffer){dismissHeight();return}
  if(e.key==='Escape'&&pendingCopy){cancelCopy();return}
  if((e.ctrlKey||e.metaKey)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){
   const key=e.key.toLowerCase();
@@ -829,7 +915,7 @@ function asDataURL(file){
 }
 $('save').onclick=async()=>{
  try{
-  const pack={map:$('map').selectedIndex,files:{}};
+  const pack={map:maps.indexOf(M),files:{}};
   for(const [key,file] of Object.entries(imports))pack.files[key]=await asDataURL(file);
   const tag='<script type="application/json" id="pack">';
   const html=template.replace(tag+'null',()=>tag+JSON.stringify(pack).replaceAll('<','\\u003c'));
@@ -839,7 +925,7 @@ $('save').onclick=async()=>{
 };
 if(hosted)$('save').hidden=true;
 if(embedded){
- $('map').selectedIndex=embedded.map;$('map').onchange();
+ selectMap(embedded.map);$('map').onchange();
  for(const [id,data] of Object.entries(embedded.files)){
   const [header,body]=data.split(','),type=header.slice(5,-7);
   const file=new File([Uint8Array.from(atob(body),c=>c.charCodeAt(0))],M[0]+(id==='heightfile'?' terrain':' map'),{type});

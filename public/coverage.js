@@ -96,8 +96,21 @@ function coverageSource(){
  '\nonmessage=e=>scanMap(e.data)'
 }
 let bandCache=null,scanJob=null,scanDelay=null,gunFocus=false;
+// Hosted workers use the same origin and cached scripts as the page. Standalone
+// HTML has no companion files, so share a single embedded script URL there.
+if(typeof importScripts==='function'){
+ self.M=self.heights=self.builtIn=null;
+ importScripts('engine.js','scene.js','assets.js');
+ self.onmessage=e=>scanMap(e.data)
+}
+let coverageURL;
 function stopScan(){
  clearTimeout(scanDelay);scanJob?.terminate();scanJob=null;bandCache=null;$('coverage').textContent=''
+}
+// Navigation can cancel worker dependencies before the scan starts.
+if(typeof document!=='undefined'){
+ globalThis.addEventListener?.('pagehide',stopScan);
+ globalThis.addEventListener?.('pageshow',e=>{if(e.persisted)draw()})
 }
 function drawBands(g,x,y,s,w,h){
  const item=guns[selected],terrain=heights||builtIn;
@@ -119,12 +132,15 @@ function drawBands(g,x,y,s,w,h){
    if(state!==bandCache)return;
    const fail=()=>{if(state===bandCache){scanJob?.terminate();scanJob=null;c.clearRect(0,0,w,h);$('coverage').textContent='Coverage unavailable';draw()}};
    try{
-    const url=URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
-    const worker=scanJob=new Worker(url);URL.revokeObjectURL(url);
+    coverageURL??=hosted?'coverage.js':URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
+    const worker=scanJob=new Worker(coverageURL);
     worker.onerror=fail;
     let last=0;
     worker.onmessage=({data})=>{
      if(state!==bandCache)return;
+     if(!state.started){
+      state.started=true;$('coverage').textContent='Sampling terrain…'
+     }
      if(data.done){
       worker.terminate();scanJob=null;
       $('coverage').textContent='Sample spacing '+fixed(step/s)+' m';draw();return
@@ -170,7 +186,7 @@ function targetText(t,index,range){
  if(!narrow)rows.push([line('Arc','  Az','Elev','Time'),'#c7dedf']);
  for(const hit of row.hits){
   const [az,el,time]=labelAngles(hit,circle,item.unit);
-  const flag=hit.raised?' AB':item.burst?' GND':'';
+  const flag=hit.estimated?' AB est.':hit.raised?' AB':item.burst?' GND':'';
   const c=hit.check.block!==null?'#ffa39a':hit.arc==='High'?'#ffd38b':'#a6e2ff';
   if(narrow){
    rows.push([hit.arc.padEnd(5)+'Az   '+pair(az),c]);
@@ -180,7 +196,7 @@ function targetText(t,index,range){
   const v=hit.check;
   if(item.burst&&v.burst!==null)rows.push(['Airburst · '+whole(row.d-v.burst)+' m short','#ffcf60']);
   if(v.block!==null)rows.push(['Blocked · '+whole(row.d-v.block)+' m short','#ff9286']);
-  if(item.burst&&v.unknown)rows.push(['No terrain · airburst unchecked','#ffcf60']);
+  if(v.unknown)rows.push([hit.gap!=null&&hit.gap<=0?'Sample obstruction':item.burst?'Airburst unchecked':'Terrain unchecked','#ffcf60']);
  }
  return rows
 }

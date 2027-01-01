@@ -16,7 +16,7 @@ const document={getElementById:id=>elements[id],documentElement:{outerHTML:sourc
 eval(source.split('<script>')[1].split('</script>')[0]+ `
 
 assert(profiles.every((w,i)=>!i||profiles[i-1].name.localeCompare(w.name,'en',{numeric:true,sensitivity:'base'})<=0));
-$('map').selectedIndex=1;$('map').onchange();demo();scale(4);
+selectMap(1);$('map').onchange();demo();scale(4);
 assert.equal(W(),initialWeapon);assert(targets[0].shown);assert($('cards').innerHTML.includes('T1'));
 {
  const [east,north]=point(1),v=view(),e={pointerId:22,pointerType:'touch',isPrimary:true,button:0,offsetX:v.x+east*v.s,offsetY:v.y-north*v.s};
@@ -59,7 +59,7 @@ while(guns.length>1){pickGun(guns.length-1);$('delGun').onclick()}
 $('addGun').onclick();assert.equal(gun().id,2);
 const tap=(x,y)=>{const e={pointerId:1,isPrimary:true,button:0,offsetX:x,offsetY:y};canvas.onpointerdown(e);canvas.onpointerup(e)};
 tap(100,100);assert.equal(mode,3);let p0=point(0);tap(290,200);assert.deepEqual(point(0),p0);
-$('map').selectedIndex=2;openScene();$('map').selectedIndex=1;openScene();assert.equal(guns.length,2);assert.equal(mode,3);assert.deepEqual(point(0),p0);
+selectMap(2);openScene();selectMap(1);openScene();assert.equal(guns.length,2);assert.equal(mode,3);assert.deepEqual(point(0),p0);
 assert(!guns[0].burst);
 demo();const v0=overlays[0].hits[0];assert(v0.envelope.front>=0&&v0.envelope.back>=0);$("wind").value=3;$("direction").value=90;update();assert(Math.abs(overlays[0].hits[0].east)<.05);assert($("cards").innerHTML.includes("corrected"));$("windOn").checked=false;update();assert(!$("cards").innerHTML.includes("corrected"));const spy={count:0,ellipse(){this.count++}};spreadLayer(new Proxy(spy,{get:(o,k)=>o[k]??(()=>{})}),0,0,1);assert(spy.count>0);$("spread").checked=false;update();spy.count=0;spreadLayer(new Proxy(spy,{get:(o,k)=>o[k]??(()=>{})}),0,0,1);assert.equal(spy.count,0);assert.equal(new Set(profiles.map(kind)).size,4);
 const trial=(at,ground)=>inspectTrack([[0,50,0],[200,50,0]],1/60,200,x=>x>=at?ground:0);
@@ -127,6 +127,29 @@ axisLabels=[];layoutMap(ctx,800,480);
 const packed=labelRects.slice(32);assert(packed.length>1);packed.forEach((r,i)=>assert(fitsLabel(r,labelRects.slice(0,32+i),800,480)));
 builtIn=heights=null;$('noGrid').hidden=false;$('noGrid').onclick();assert($('noGrid').hidden);
 demo();scale(2);
+{
+ const t=targets[active];
+ $('burst').checked=true;
+ fields[5].value=0;t.manualHeight=true;update();
+ const estimate=overlays[0].hits.find(h=>h.estimated);
+ assert(estimate&&estimate.end===20&&estimate.check.unknown);
+ assert($('cards').innerHTML.includes('AB estimate'));
+ const check=(at,height)=>{
+  $('obsDistance').value=at;$('obsHeight').value=height;
+  $('obsForm').onsubmit({preventDefault(){}})
+ };
+ check(0,12);assert.equal(observations.size,0);
+ check(100,10000);assert.equal(observations.size,1);
+ assert(overlays[0].hits.some(h=>h.gap<0&&h.check.unknown));
+ assert($('obsStatus').textContent.includes('below terrain'));
+ addTarget();assert.equal($('obsHeight').value,'');
+ selectTarget(0);assert.equal(+$('obsHeight').value,10000);
+ check(100,-5);assert(overlays[0].hits.every(h=>h.check.unknown&&h.gap>0));
+ $('obsClear').onclick();assert.equal(observations.size,0);
+ assert(overlays[0].hits.every(h=>h.gap===null));
+ t.manualHeight=false;update();assert(!overlays[0].hits.some(h=>h.estimated));
+ demo()
+}
 function rightAt(u,v){let suppressed=false;canvas.oncontextmenu({offsetX:u,offsetY:v,preventDefault(){suppressed=true}});assert(suppressed);assert(context)}
 function rightItem(item){const {x,y,s}=view();rightAt(x+item.p[0]*s,y-item.p[1]*s);assert.equal(context.item,item)}
 const original=targets[0];original.team='Bravo';original.name='Bridge';rightItem(original);
@@ -176,7 +199,7 @@ $('shareDialog').close=()=>{};$('replaceAll').checked=true;
 const submitAction=()=>{assert($('actionPanel').open);$('actionForm').onsubmit({preventDefault(){}})};
 $('shareBlock').value=encoded;previewShared();assert(!$('applyShare').disabled);
 targets[0].name='Old scene';update();
-$('map').selectedIndex=2;openScene();
+selectMap(2);openScene();
 const otherKey=sceneKey(),otherSaved=localStorage.getItem(otherKey);
 $('applyShare').onclick();submitAction();assert.equal(M[0],snap.map);assert.equal(encodeScene(shareSnapshot()),encoded);
 assert.equal(localStorage.getItem(otherKey),otherSaved);
@@ -239,7 +262,7 @@ spreadLayer(windSpy,0,0,1);assert.equal(dots,1);
  delete globalThis.requestAnimationFrame;
 }
 {
- $('map').selectedIndex=1;openScene();clearPoints();
+ selectMap(1);openScene();clearPoints();
  const type=(index,value)=>{fields[index].value=value;$('fields').oninput({target:fields[index]})};
  [200,300,0,600,500,-12.75].forEach((v,i)=>type(i,v));
  $('manual').checked=true;$('manual').onchange();
@@ -249,8 +272,18 @@ spreadLayer(windSpy,0,0,1);assert.equal(dots,1);
  gesture(1,22,0);assert.equal(point(1)[2],-12.75);
  gesture(0,15,0);assert.equal(point(0)[2],0);
  choose(1);tap(600,350);assert.equal(point(1)[2],-12.75);
+ assert(!$('heightEntry').hidden);assert.equal($('skipHeight').textContent,'Keep');
+ $('skipHeight').onclick();assert.equal(point(1)[2],-12.75);
+ offerHeight(1);$('entryHeight').value=0;$('heightEntry').onsubmit({preventDefault(){}});
+ assert.equal(point(1)[2],0);
+ type(5,-12.75);
  addTarget();type(3,700);type(4,900);
  assert(Number.isNaN(point(1)[2]));assert(!$('enterTargetHeight').hidden);
+ offerHeight(1);assert.equal($('skipHeight').textContent,'Skip');
+ $('heightEntry').onsubmit({preventDefault(){}});assert(Number.isNaN(point(1)[2]));
+ $('skipHeight').onclick();assert(Number.isNaN(point(1)[2]));
+ offerHeight(1);$('entryHeight').value=-9;$('heightEntry').onsubmit({preventDefault(){}});
+ assert.equal(point(1)[2],-9);assert(targets[active].manualHeight);
  type(5,14.25);assert($('enterTargetHeight').hidden);
  openScene();assert($('manual').checked);assert.equal(point(1)[2],14.25);
  selectTarget(0);assert.equal(point(1)[2],-12.75);assert.equal(point(0)[2],0);

@@ -106,7 +106,7 @@ function quickView(){
    
    const lines=hits.map(h=>{
     const v=h.check,[az,el,time]=labelAngles(h,span,item.unit);
-    const flag=v.block!==null?'Blocked':item.burst&&v.burst!==null?'Burst short':v.unknown?'No terrain':h.raised?'AB':item.burst?'Ground only':'';
+    const flag=v.block!==null?'Blocked':item.burst&&v.burst!==null?'Burst short':h.gap!=null&&h.gap<=0?'Sample obstruction':h.estimated?'AB estimate · Unchecked':v.unknown?'Game estimate · Unchecked':v.along<d-shortLimit?'Track short':h.raised?'AB · Grid checked':item.burst?'Ground only':'Grid checked';
     const drift=air.speed?(h.unsupported?' · wind n/a':' · corrected'):'';
     const status=[drift.replace(' · ',''),flag].filter(Boolean).join(' · ');
     const cell=pair=>'<span>'+pair[0]+'<small>'+pair[1]+'</small></span>';

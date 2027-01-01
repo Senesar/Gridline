@@ -1,7 +1,7 @@
 (()=>{
  let running=false,stop=false;
  const status=$('cacheInfo'),select=$('cacheMap'),detail=$('cacheDetail');
- function paths(full=detail.checked,id=select.selectedIndex){
+ function paths(full=detail.checked,id=mapOrder[select.selectedIndex]){
   const files=[];
   if(hosted.heights.includes(id))files.push('data/height/'+id+'.png');
   if(hosted.grids[id])files.push('data/grid/'+id+'.bin');
@@ -49,12 +49,12 @@
  $('cacheOpen').onclick=()=>{
   $('cacheDialog').showModal();
   if(!running){
-   options('cacheMap',maps.map(m=>m[0]));select.selectedIndex=$('map').selectedIndex;return select.onchange()
+   options('cacheMap',mapOrder.map(i=>maps[i][0]),mapOrder);select.selectedIndex=$('map').selectedIndex;return select.onchange()
   }
  };
  function remove(onlyDetail){
   if(running)return;
-  const files=paths(true).filter(f=>!onlyDetail||detailFile(f)),title=maps[select.selectedIndex][0];
+  const files=paths(true).filter(f=>!onlyDetail||detailFile(f)),title=maps[mapOrder[select.selectedIndex]][0];
   pageAction(onlyDetail?'Remove detail?':'Remove downloaded map?',title+' · '+(onlyDetail?'Keep the overview and terrain.':'Remove imagery and terrain from this browser.'),'Remove',async()=>{
    if(running)return;
    ++version;lock(true);let count=0;
@@ -74,7 +74,7 @@
   ++version;lock(true);stop=false;$('cacheStop').disabled=false;
   const files=paths();let done=0;
   progress.max=files.length||1;progress.value=0;
-  $('cacheCounts').textContent='Saving '+maps[select.selectedIndex][0];
+  $('cacheCounts').textContent='Saving '+maps[mapOrder[select.selectedIndex]][0];
   try{
    if(!navigator.serviceWorker?.controller)throw Error('Reload over HTTPS or localhost to enable offline access.');
    const cache=await openCache();

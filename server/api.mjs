@@ -99,6 +99,9 @@ export async function rooms(req,db,address='unknown'){
    // remain bound to the exact invitation used at their last sign-in.
    const bound=action!=='join'&&typeof identity==='string'&&identity.length===32&&room.accounts?.find(a=>a.session===digest(identity)&&a.invite===digest(key));
    if(!grant&&!bound)return reply({error:'Invalid room code'},403);
+   // Legacy clients cannot represent pinned heights. Stop before login or stale writes.
+   if(input.manualHeights!==true&&(room.state.guns.some(([,v])=>v.length===12)||room.state.points.some(([,v])=>v.length===6)))
+    return reply({error:'Manual heights in use. Export pending changes, then reload Gridline.'},426);
    if(!room.accounts)return reply({error:'Please create a room using this release.'},410);
    const seq=(room.seq??room.rev)+1;
    const accounts=room.accounts.map(a=>({...a}));

@@ -1,3 +1,16 @@
+// Interpolate one game sample only within the recorded portion of the track.
+function observedGap(track,time,observation){
+ if(!observation)return null;
+ const {at,height}=observation;
+ for(let i=1;i<track.length;i++){
+  const [x,y]=track[i-1],[next,top]=track[i];
+  if(next<=x||at<x||at>next)continue;
+  const part=(at-x)/(next-x);
+  if(i-1+part>time*60)return null;
+  return y+(top-y)*part-height
+ }
+ return null
+}
 // Map warnings use distance remaining along the line in the game, before rounding.
 const shortLimit=12;
 function inspectTrack(track,time,distance,sample){

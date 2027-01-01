@@ -13,8 +13,8 @@ export function validScene(s){
   if(!Array.isArray(rows)||!rows.length||rows.length>(gun?256:32))return false;
   for(const row of rows){
    if(!list(row,2))return false;
-   const [id,v]=row;
-   if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||ids.has(id)||!list(v,gun?11:5))return false;
+   const [id,v]=row,size=gun?11:5;
+   if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||ids.has(id)||!(list(v,size)||(list(v,size+1)&&v[size]===true)))return false;
    const [n,p,label,team,key,a,ammo,r,ring,unit,mask]=v;
    if(!Number.isInteger(n)||!range(n,1,1e9)||numbers.has(n)||!clean(label,28)||!clean(team,16))return false;
    if(!list(p,3)||!p.every((x,i)=>x===null||range(x,i===2?-899:0,i===2?10000:map[3+i])))return false;

@@ -47,7 +47,9 @@ assert(read('index.html').includes("connect-src 'self' https://raw.githubusercon
 assert(read('index.html').includes('img-src https://raw.githubusercontent.com https://cdn.jsdelivr.net'));
 assert.notEqual(new URL(root).origin,new URL(run('hosted.mirror')).origin);
 app.Image=class {complete=true;naturalWidth=0};
-run(ui.slice(ui.indexOf('let preview=[]'),ui.indexOf('function elevation')));
+const previewStart=ui.indexOf('let preview=[]'),previewEnd=ui.indexOf('let guns=[]');
+assert(previewStart>=0&&previewEnd>previewStart);
+run(ui.slice(previewStart,previewEnd));
 let count=0;
 for(let i=0;i<40;i++){
  run('M=maps['+i+'];loadPreview()');
