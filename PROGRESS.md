@@ -2,11 +2,11 @@
 
 0.29.0 baseline. PRs #6 and #5 merged into main at 967f179. The local branch also includes workflow tooling and multiplayer manual heights. Older clients must update to join rooms with overrides.
 
-The local delivery batch passed Node checks, workflow fixtures, Chromium phone and tablet interactions, eight layout cases and room reconnect. See [delivery notes](docs/delivery.md) for samples and [history](docs/history.md) for earlier milestones. Remote automation and full release checks remain unverified.
+[PR #7](https://github.com/Senesar/Gridline/pull/7) at e1df4c5 passed Gridline checks and Browser and offline checks. It remains unmerged. See [delivery notes](docs/delivery.md) and [history](docs/history.md).
 
-The multiplayer Workspaces batch based on f887833 passed focused and integration checks, offline smoke, map cache checks, layout audits and Chromium phone, tablet and two-profile room tests. The editor joined from a different map and received a shared Workspace replacement. Rooms retain a fixed map. Full Actions checks remain pending.
+The elevation-entry branch adds optional height entry after map placement and local review of carried heights on movement. Standalone smoke, terrain, recovery, live, Chromium phone, tablet and two-profile offline reconnect checks passed. This follow-up still needs Actions coverage.
 
-Next 0.30 work covers optional height entry on placement and reviewing heights after movement. Preserve personal saves, offline GL1 transfers and room compatibility.
+Next 0.30 work covers terrain verification labels, airburst estimates without a grid and optional intermediate observations.
 
 ## Verification
 

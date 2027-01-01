@@ -371,7 +371,45 @@ function renderBoard(){
   warningRows.push({index:i,az:bearing,d,hits});
  }
 }
+// Transient prompt bound to the exact marker and position, never to a display ID alone.
+let heightOffer=null;
+function dismissHeight(){
+ heightOffer=null;$('heightEntry').hidden=true
+}
+function offerHeight(kind,before){
+ const item=kind?targets[active]:gun(),[x,y,z]=item.p;
+ dismissHeight();
+ if(!valid(item.p)||before&&before[0]===x&&before[1]===y)return;
+ const carried=item.manualHeight&&Number.isFinite(z);
+ if(Number.isFinite(z)&&!carried)return;
+ heightOffer={kind,item,x,y,z,carried};
+ $('entryHeight').value=carried?z:'';
+ $('entryLabel').textContent=(kind?'T':'G')+item.id+(carried?' moved · Review height (m)':' · Optional height (m)');
+ $('skipHeight').textContent=carried?'Keep':'Skip';
+ refreshHeightOffer()
+}
+function refreshHeightOffer(){
+ if(!heightOffer)return false;
+ const {item,kind,x,y,z,carried}=heightOffer;
+ if(item!==(kind?targets[active]:gun())||item.p[0]!==x||item.p[1]!==y||
+    !Object.is(z,item.p[2])||carried&&!item.manualHeight||globalThis.gridLocked?.(kind,item)){
+  dismissHeight();return false
+ }
+ $('heightEntry').hidden=!carried&&terrainPending.has(epoch);
+ return !$('heightEntry').hidden
+}
+$('skipHeight').onclick=dismissHeight;
+$('heightEntry').onsubmit=e=>{
+ e.preventDefault();
+ if(!refreshHeightOffer())return;
+ const value=$('entryHeight').valueAsNumber;
+ if(!Number.isFinite(value)||value< -899||value>10000)return;
+ const {kind,item}=heightOffer;
+ dismissHeight();item.manualHeight=true;fields[kind*3+2].value=value;
+ $('ex').textContent='';update()
+};
 function showMissingElevation(){
+ refreshHeightOffer();
  for(const [i,item] of [gun(),targets[active]].entries()){
   const button=$(i?'enterTargetHeight':'enterGunHeight');
   button.hidden=terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
@@ -706,6 +744,7 @@ function finishDrag(cancel){
  if(d?.hit&&d.moved){
   if(cancel)d.before.forEach((n,j)=>fields[3*d.hit.kind+j].value=Number.isFinite(n)?fixed(n):'');
   update();
+  if(!cancel)offerHeight(d.hit.kind,d.before)
  }
 }
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(!releaseFinger(e)&&drag?.id===e.pointerId)finishDrag(true)};
@@ -729,7 +768,8 @@ canvas.onpointerup=e=>{
  $('ex').textContent='';
  if(mode===2&&!e.shiftKey&&valid(point(1))){if(!addTarget())return;choose(2)}
  const i=e.shiftKey?0:Math.min(1,mode);gunFocus=i===0;
- p.forEach((n,j)=>fields[i*3+j].value=+fixed(n));choose(mode===2?2:3);update();
+ const before=point(i);
+ p.forEach((n,j)=>fields[i*3+j].value=+fixed(n));choose(mode===2?2:3);update();offerHeight(i,before);
 };
 for(const f of [...fields,$('wind'),$('direction')]){
  f.oninput=()=>{if(f.value.includes('.')&&f.value.split('.')[1].length>2)f.value=+fixed(f.valueAsNumber);if(f===$('wind')||f===$('direction'))update()};
@@ -755,6 +795,7 @@ document.onkeydown=e=>{
  if($('markerList').open||$('sightDialog').open||$('workspaces').open||$('cacheDialog')?.open||$('rooms')?.open||$('shareDialog').open||$('guide').open||$('actionPanel').open)return;
  if(e.key==='Escape'&&!$('shade').hidden){$('closeControls').onclick();return}
  if(e.key==='Escape'&&context){closeMenu();return}
+ if(e.key==='Escape'&&heightOffer){dismissHeight();return}
  if(e.key==='Escape'&&pendingCopy){cancelCopy();return}
  if((e.ctrlKey||e.metaKey)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){
   const key=e.key.toLowerCase();

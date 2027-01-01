@@ -51,7 +51,7 @@ function placeMarker(kind,source,p){
   else guns.push(copy);
   pickGun(guns.length-1)
  }
- choose(3)
+ choose(3);offerHeight(kind)
 }
 async function copyCall(text){
  try{await navigator.clipboard.writeText(text);message('Copied · '+text)}

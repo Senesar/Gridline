@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enter a missing height after map placement or skip it. When a marker moves with a manual height, keep or correct the carried value.
+
 - Map lists are alphabetical. Joining and resuming select the room map. Wind direction now appears before speed.
 - Hosts and unrestricted editors can open same-map Workspaces, import scenes, clear the map and load examples in a room. Workspace files stay local.
 
