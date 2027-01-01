@@ -107,6 +107,11 @@ let coverageURL;
 function stopScan(){
  clearTimeout(scanDelay);scanJob?.terminate();scanJob=null;bandCache=null;$('coverage').textContent=''
 }
+// Navigation can cancel worker dependencies before the scan starts.
+if(typeof document!=='undefined'){
+ globalThis.addEventListener?.('pagehide',stopScan);
+ globalThis.addEventListener?.('pageshow',e=>{if(e.persisted)draw()})
+}
 function drawBands(g,x,y,s,w,h){
  const item=guns[selected],terrain=heights||builtIn;
  const weather=item?.windOn?readWind():{speed:0,from:0};
@@ -133,6 +138,9 @@ function drawBands(g,x,y,s,w,h){
     let last=0;
     worker.onmessage=({data})=>{
      if(state!==bandCache)return;
+     if(!state.started){
+      state.started=true;$('coverage').textContent='Sampling terrain…'
+     }
      if(data.done){
       worker.terminate();scanJob=null;
       $('coverage').textContent='Sample spacing '+fixed(step/s)+' m';draw();return

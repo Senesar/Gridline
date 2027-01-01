@@ -1,5 +1,6 @@
 """Run real browser checks against a loopback-only server and an extracted offline ZIP."""
 import functools
+import re
 import secrets
 import subprocess
 import threading
@@ -111,6 +112,11 @@ def check(browser, url, width, height, offline=False):
         page.press('#markerFilter','Enter')
         assert not page.locator('#markerList').is_visible()
         assert page.evaluate('zoom>=4')
+        if not offline:
+            # The selected gun starts a deferred coverage scan. Verify a real result
+            # before navigation can cancel the worker's script requests.
+            expect(page.locator('#coverage')).to_have_text(
+                re.compile('Sampling terrain|Sample spacing'),timeout=30000)
         page.click('#shareMap')
         assert page.input_value('#shareBlock').startswith('GL1.')
         page.keyboard.press('Escape')
