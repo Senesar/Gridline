@@ -28,7 +28,7 @@ function player(records=new Map()){
  assert(run("!$('shade').hidden && $('mapPanel').inert"));
  run("$('shade').onclick()");
  assert(run("$('sidebar').hidden && !$('mapPanel').inert"));
- run("$('map').selectedIndex=1;openScene();demo();");
+ run("selectMap(1);openScene();demo();");
  run("$('keepRoom').checked=true");return {run,p,records}
 }
 try{
@@ -129,6 +129,9 @@ try{
  for(const [who,key] of [[b,edit],[viewer,view]])await who.run("$('playerName').value='"+(who===b?'User':'Observer')+"';$('playerPass').value='room-test-password';$('roomCode').value='"+key+"';$('joinRoom').onclick()");
  assert.equal(b.run("$('roomOpen').textContent"),'Room · editor');
  assert.equal(viewer.run("$('roomOpen').textContent"),'Room · viewer');
+ assert(viewer.run("['shareIn','demo','clear'].every(id=>$(id).disabled)"));
+ assert(b.run("['shareIn','demo','clear'].every(id=>!$(id).disabled)"));
+ assert.throws(()=>b.run("checkSessionMap({mapIndex:2})"),/Session map/);
  assert(![...b.records.values()].some(v=>v.includes('room-test-password')));
  await a.p.tick();
  await a.run("$('member').selectedIndex=0;$('member').onchange();$('modChoice').selectedIndex=3;$('modApply').onclick();$('actionForm').onsubmit({preventDefault(){}})");

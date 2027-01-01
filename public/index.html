@@ -189,7 +189,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div class="row controls"><select id=gun aria-label="Selected gun"></select><button id=addGun>+ Gun</button><button id=delGun>Delete</button></div>
 <label>Gun name<input id=gunNameField maxlength=28 placeholder="Selected gun name"></label><label>Weapon<select id=w></select></label><label>Ammunition<select id=a></select></label>
 <div class=row><label>Charge / ring<select id=r></select></label><label>Angle units<select id=unit><option>Degrees</option><option>Profile mils</option></select></label></div>
-<div class=row><label>Shared wind · m/s<input id=wind type=number step=0.01 min=0 value=0></label><label><span id=windLabel>Wind from · degrees</span><input id=direction type=number min=0 max=360 step=0.01 value=0></label></div>
+<div class=row><label><span id=windLabel>Wind from · degrees</span><input id=direction type=number min=0 max=360 step=0.01 value=0></label><label>Shared wind · m/s<input id=wind type=number step=0.01 min=0 value=0></label></div>
 <div id=switchTitle class=cap></div><div class="row toggles"><label><input type=checkbox checked id=circles> Range rings</label><label><input type=checkbox checked id=burst> Airburst · 20 m</label><label><input type=checkbox checked id=spread> Dispersion</label><label><input type=checkbox checked id=windOn> Wind effect</label><label><input type=checkbox checked id=card> Map card</label></div>
 <div id=limits></div>
 <hr><div id=ex class=gold></div><div class=cap>02 &nbsp; Targets &amp; coordinates · m</div>
@@ -285,7 +285,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id="roster" style="white-space:pre-line;max-height:10em;overflow:auto;line-height:1.7"></div>
 <p id="ownerNote"></p>
 <div id="codes" hidden><label>Editor code<input id="editCode" readonly></label><label>Viewer code<input id="viewCode" readonly></label><label>Personal sign-in code · keep private<input id="hostCode" readonly></label></div>
-<p>Pan, zoom and selection are personal. Export from Share map before leaving to keep a snapshot. Leaving restores your original scene.</p>
+<p>Joining selects the session map. Hosts and unrestricted editors can load a Workspace or import data for that map. Changes affect everyone. Save a Workspace before leaving to keep a copy. Leaving restores your personal scene.</p>
 <button id="leaveRoom">Leave</button> <button id="endRoom">Close for everyone</button>
 </div>
 <p role="status" id="roomMessage"></p>

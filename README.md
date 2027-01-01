@@ -82,7 +82,7 @@ Run node tests/cache.mjs for cache migration and download paths. When replacing 
 
 ## Build 19
 
-Controls collapses the desktop sidebar. On screens up to 850 pixels wide, use Controls to open a drawer and Back to map or Escape to dismiss it. Workspaces saves named snapshots in local browser storage. Opening a snapshot requires leaving any active room. Share map remains the portable backup. File URLs may have separate storage for each filename, so export before upgrading or moving a local HTML file.
+Controls collapses the desktop sidebar. On screens up to 850 pixels wide, use Controls to open a drawer and Back to map or Escape to dismiss it. Workspaces saves named snapshots in local browser storage. Joining or resuming selects the room map automatically. Hosts and unrestricted editors can open a Workspace for that map, import data, clear positions or load an example. These changes affect everyone. To use another map, open it before creating a new room. Import / Export remains the portable backup. File URLs may have separate storage for each filename, so export before upgrading or moving a local HTML file.
 
 ## Build 20
 

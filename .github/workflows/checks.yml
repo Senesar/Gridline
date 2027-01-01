@@ -18,19 +18,41 @@ jobs:
           node-version: 22
       - name: Build web app and include offline output on main
         run: python3 build.py ${{ github.event_name == 'push' && '--offline' || '' }}
+        id: build
       - run: python3 tests/assets.py
+        id: assets
+      - run: python3 tests/workflow.py
+        id: workflow
       - run: node tests/cache.mjs
+        id: cache
       - run: node tests/live.mjs
+        id: live
       - run: node tests/stress.mjs
+        id: stress
       - run: node tests/accounts.mjs
+        id: accounts
       - run: node tests/sight.mjs
+        id: sight
       - run: node tests/netlify.mjs
+        id: netlify
       # The PR browser job already builds and exercises the standalone HTML.
       - if: github.event_name == 'push'
         run: node tests/smoke15.js
+        id: smoke15
       - run: node tests/check15.cjs
+        id: check15
       - run: python3 build.py --netlify
+        id: netlify_build
       - run: node tests/delivery.mjs
+        id: delivery
+      - name: Summarize failed checks
+        if: failure()
+        env:
+          RESULTS: ${{ toJSON(steps) }}
+        run: |
+          echo "### Failed checks" >> "$GITHUB_STEP_SUMMARY"
+          jq -r 'to_entries[] | select(.value.outcome == "failure") | "- " + .key' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Open job logs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
   offline-release:
     needs: regression
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

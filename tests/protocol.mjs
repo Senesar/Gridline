@@ -54,3 +54,26 @@ assert.deepEqual((await call({...read,rev:3})).delta.wind,[1,1]);
 await call({...host,action:'undo',rev:4});
 assert.deepEqual((await call({...read,rev:4})).state,changed);
 console.log('Protocol negotiation, full fallback, delta validation, permissions, stale revisions and undo passed')
+
+const pins=structuredClone(changed);
+for(const [key,height] of [['guns',0],['points',-12]]){
+ const row=pins[key][0][1];
+ row[1][2]=height;
+ row.push(true)
+}
+const pinWrite={...host,manualHeights:true,action:'write',rev:5};
+const pinned={guns:[pins.guns[0]],points:[pins.points[0]]};
+for(const bad of [false,1,'true',null]){
+ const invalid=structuredClone(pinned);
+ invalid.points[0][1][5]=bad;
+ await call({...pinWrite,delta:invalid},400)
+}
+await call({...pinWrite,delta:pinned});
+await call({...read,rev:5},426);
+await call({...host,action:'write',rev:6,state:changed},426);
+const modern={...read,manualHeights:true};
+assert.deepEqual((await call({...modern,rev:5})).delta,pinned);
+assert.deepEqual((await call(modern)).state,pins);
+await call({...pinWrite,rev:6,state:changed});
+assert.deepEqual((await call(read)).state,changed);
+console.log('Room manual heights, legacy protection and clearing passed')

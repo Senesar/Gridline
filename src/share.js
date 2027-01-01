@@ -89,7 +89,7 @@ function applyShared({mapIndex,saved,view},keepLocal=false){
   // A merge on the open map must preserve local terrain and background overrides.
   const focus=gunFocus;resetMenu();stopScan();restoreScene(saved);gunFocus=focus;update();return
  }
- $('map').selectedIndex=mapIndex;openScene({shared:saved,view})
+ selectMap(mapIndex);openScene({shared:saved,view})
 }
 const placed=m=>m.p.slice(0,2).every(Number.isFinite);
 function targetSnapshot(){
@@ -138,10 +138,20 @@ function mergeScene(base,incoming,opts){
  }
  return {result,stats,matches}
 }
+function checkSessionMap(scene){
+ const map=globalThis.gridRoomMap?.();
+ if(map&&maps[scene.mapIndex][0]!==map)throw Error('Session map is '+map+'. Choose a workspace or import for this map.')
+}
+function loadSharedScene(scene,merge=false){
+ if(globalThis.gridRoomMap?.())globalThis.gridImport(scene,merge);
+ else applyShared(scene,merge)
+}
 function planImport(){
- const incoming=unpackScene($('shareBlock').value),base=localScene(incoming.mapIndex);
+ const incoming=unpackScene($('shareBlock').value);
+ checkSessionMap(incoming);
+ const base=localScene(incoming.mapIndex);
  if(incoming.only)$('replaceAll').checked=false;
- const title=maps[incoming.mapIndex][0]+' · '+(incoming.only?'Targets only':'Full map');
+ const title=(globalThis.gridRoomMap?.()?'Shared session · ':'')+maps[incoming.mapIndex][0]+' · '+(incoming.only?'Targets only':'Full map');
  const replace=!incoming.only&&$('replaceAll').checked;
  $('replaceRow').hidden=incoming.only;$('mergeOptions').hidden=replace;
  if(replace)return {base,result:incoming,summary:title+' · Replace all positions, settings and wind. '+incoming.saved.guns.filter(placed).length+' guns and '+incoming.saved.targets.filter(placed).length+' points incoming.',matches:[],replace};
@@ -191,8 +201,11 @@ $('applyShare').onclick=()=>{
  try{
   const plan=planImport();if(plan.empty)return;
   pageAction(plan.replace?'Replace this map?':'Apply these changes?',plan.summary+(plan.replace?' All existing items on this map will be removed.': ' Unmatched local items stay in place.'),plan.replace?'Replace map':'Apply merge',()=>{
-   applyShared(plan.result,!plan.replace);previousImport={...plan.base,merged:!plan.replace};
-   $('shareDialog').close();message('Imported '+M[0]+' · Undo in Import / Export')
+   if($('shareIn').disabled)return;
+   const session=globalThis.gridRoomMap?.();
+   loadSharedScene(plan.result,!plan.replace);
+   previousImport=session?null:{...plan.base,merged:!plan.replace};
+   $('shareDialog').close();message('Imported '+M[0]+(session?' · Session edit':' · Undo in Import / Export'))
   })
  }catch(e){$('shareSummary').textContent=e.message}
 };
@@ -238,7 +251,7 @@ $('undoShare').onclick=()=>{
   options('slotList',rows.map(r=>r.name+' · '+r.map));
   $('slotLoad').disabled=!rows.length||$('shareIn').disabled;
   $('slotDelete').disabled=$('slotRename').disabled=!rows.length;
-  status.textContent=note||($('shareIn').disabled?'Leave the shared session to open a workspace.':rows.length?new Date(rows[0].time).toLocaleString():'No saved workspaces yet.')
+  status.textContent=note||($('shareIn').disabled?'Your session permissions prevent replacing the shared scene.':rows.length?new Date(rows[0].time).toLocaleString():'No saved workspaces yet.')
  }
  function read(){
   const value=localStorage.getItem(key),items=JSON.parse(value??'[]');
@@ -284,10 +297,12 @@ $('undoShare').onclick=()=>{
  $('slotLoad').onclick=()=>attempt(()=>{
   const row=rows[list.selectedIndex];if(!row||$('shareIn').disabled)return;
   const scene=unpackScene(row.block);
-  pageAction('Open '+row.name+'?', 'This replaces the current scene on '+row.map+'. Save any changes first.','Open',()=>attempt(()=>{
+  checkSessionMap(scene);
+  const session=globalThis.gridRoomMap?.();
+  pageAction('Open '+row.name+'?', session?'Replace all positions and wind on '+session+' for everyone in this session?':'This replaces the current scene on '+row.map+'. Save any changes first.','Open',()=>attempt(()=>{
    if($('shareIn').disabled)return;
    if(localStorage.getItem(key)!==raw){read();throw Error('Workspace list changed. Select again.')}
-   applyShared(scene);previousImport=null;dialog.close();message('Opened '+row.name)
+   loadSharedScene(scene);previousImport=null;dialog.close();message('Opened '+row.name)
   }))
  })
 })();

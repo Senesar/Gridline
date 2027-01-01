@@ -26,12 +26,18 @@ function reconcile(base,local,remote){
 }
 function checkRoom(state){
  if(!state||!Array.isArray(state.guns)||!Array.isArray(state.points))throw Error('Invalid room');
- const snapshot={map:state.map,wind:state.wind,view:[0,0,1,false,true,false,false],pick:[0,0]};
+ const snapshot={manualHeights:[],map:state.map,wind:state.wind,view:[0,0,1,false,true,false,false],pick:[0,0]};
  for(const k of ['guns','points']){
   const seen=new Set();
   snapshot[k]=state[k].map(([uid,v])=>{
    if(typeof uid!=='string'||!/^[a-f0-9-]{36}$/.test(uid)||seen.has(uid))throw Error('Invalid marker identity');
-   seen.add(uid);return v
+   seen.add(uid);
+   // A trailing true travels with the marker through deltas and conflict resolution.
+   if(Array.isArray(v)&&v.length===(k==='guns'?12:6)&&v.at(-1)===true){
+    snapshot.manualHeights.push((k==='guns'?'g':'t')+v[0]);
+    return v.slice(0,-1)
+   }
+   return v
   })
  }
  return unpackScene(encodeScene(snapshot))

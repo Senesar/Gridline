@@ -6,11 +6,22 @@ const imports={}, terrainFiles=new Map();
 const $=id=>document.getElementById(id),canvas=$('c'),ctx=canvas.getContext('2d');
 let M,background,heights,zoom=1,center,mode=0,drag=null,epoch=0;
 const W=()=>profiles[$('w').selectedIndex],A=()=>W().ammo[$('a').selectedIndex];
-function options(id,items){$(id).replaceChildren(...items.map((s,i)=>new Option(s,i)))}
+function options(id,items,values){
+ const select=$(id);
+ // Marker selection is set by the caller. Ammo and ring menus must still reset.
+ if((id==='gun'||id==='which')&&select.options?.length===items.length&&
+    items.every((label,i)=>select.options[i].textContent===label))return;
+ select.replaceChildren(...items.map((s,i)=>new Option(s,values?.[i]??i)))
+}
 const initialWeapon=profiles[0];
 profiles.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
 const defaultIndex=profiles.indexOf(initialWeapon);
-options('w',profiles.map(w=>w.name));options('map',maps.map((m,i)=>(terrainData[i]||hosted?.heights.includes(i)?'◆ ':'')+m[0]));$('map').selectedIndex=4;
+// Sort labels only. Terrain packs and embedded saves use stable catalog indices.
+const mapOrder=maps.map((_,i)=>i).sort((a,b)=>maps[a][0].localeCompare(maps[b][0],'en',{numeric:true,sensitivity:'base'}));
+function selectMap(id){$('map').selectedIndex=mapOrder.indexOf(id)}
+options('w',profiles.map(w=>w.name));
+options('map',mapOrder.map(i=>(terrainData[i]||hosted?.heights.includes(i)?'◆ ':'')+maps[i][0]),mapOrder);
+selectMap(4);
 function rings(){options('r',A().rings.map(r=>'Ring '+r[0]));update()}
 function ammo(){options('a',W().ammo.map(a=>a.name));rings()}
 for(const [i,title] of ['Gun','T · Target'].entries()){
@@ -18,7 +29,7 @@ for(const [i,title] of ['Gun','T · Target'].entries()){
  $('fields').insertAdjacentHTML('beforeend','<div class=row><label id=pinLabel'+i+'><input style="width:auto" type=checkbox id=pinHeight'+i+'> Manual '+(i?'point':'gun')+' height</label><small id=heightStatus'+i+'></small></div>');
  $('pinHeight'+i).onchange=()=>{
   const marker=i?targets[active]:gun();
-  if(globalThis.gridRoomActive?.())return;
+  if(globalThis.gridLocked?.(i,marker))return;
   marker.manualHeight=$('pinHeight'+i).checked;
   if(!marker.manualHeight&&!heights)fields[i*3+2].value='';
   $('ex').textContent='';
@@ -208,7 +219,7 @@ function openScene(options={}){resetMenu();
  $('gridTip').hidden=true;stopScan();
  openingScene=true;
  try{
-  M=maps[$('map').selectedIndex];resetImages();fit();clearPoints();
+  M=maps[mapOrder[$('map').selectedIndex]];resetImages();fit();clearPoints();
   if(options.view){
    const [x,y,z,hidden,bands,manual]=options.view;
    center=[x,y];zoom=z;$('cards').hidden=hidden;$('showCards').textContent=hidden?'Show cards':'Hide cards';
@@ -363,7 +374,7 @@ function renderBoard(){
 function showMissingElevation(){
  for(const [i,item] of [gun(),targets[active]].entries()){
   const button=$(i?'enterTargetHeight':'enterGunHeight');
-  button.hidden=(!!heights&&!!globalThis.gridRoomActive?.())||terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
+  button.hidden=terrainPending.has(epoch)||!valid(item.p)||Number.isFinite(item.p[2])||
     !!globalThis.gridViewer?.()||!!globalThis.gridLocked?.(i,item);
   button.textContent='Enter '+(i?'T':'G')+item.id+' elevation';
  }
@@ -373,7 +384,7 @@ for(const [i,id] of ['enterGunHeight','enterTargetHeight'].entries()){
   if(expanded)$('expand').onclick();
   if($('sidebar').hidden)$('toggleControls').onclick();
   const field=fields[i*3+2];
-  if(field.readOnly&&!globalThis.gridRoomActive?.()){
+  if(field.readOnly){
    $('pinHeight'+i).checked=true;$('pinHeight'+i).onchange()
   }
   field.scrollIntoView?.({block:'center'});field.focus();
@@ -388,7 +399,6 @@ function update(){
  for(const [idx,t] of [item,targets[active]].entries()){
   const f=fields[idx*3+2],manual=!!t.manualHeight;
   $('pinHeight'+idx).checked=manual;
-  $('pinLabel'+idx).hidden=!!globalThis.gridRoomActive?.();
   $('heightStatus'+idx).textContent=!Number.isFinite(t.p[2])?'Unknown':manual||!heights?'Manual':'Terrain';
   f.readOnly=!!heights&&!manual;
   if(f.readOnly)f.value=Number.isFinite(t.p[2])?fixed(t.p[2]):'';
@@ -576,10 +586,8 @@ $('origin').onclick=()=>choose(0);$('target').onclick=()=>choose(1);
 $('w').onchange=ammo;$('a').onchange=rings;$('r').onchange=$('unit').onchange=update;
 $('fields').oninput=e=>{
  if(!fields.includes(e.target))return;
- if(!globalThis.gridRoomActive?.()){
-  if(e.target===fields[2])gun().manualHeight=true;
-  if(e.target===fields[5])targets[active].manualHeight=true
- }
+ if(e.target===fields[2])gun().manualHeight=true;
+ if(e.target===fields[5])targets[active].manualHeight=true;
  // Only the example uses placeholder heights. A typed zero is valid.
  if($('ex').textContent&&!heights){
   for(const f of [fields[2],fields[5]])if(f!==e.target)f.value='';
@@ -829,7 +837,7 @@ function asDataURL(file){
 }
 $('save').onclick=async()=>{
  try{
-  const pack={map:$('map').selectedIndex,files:{}};
+  const pack={map:maps.indexOf(M),files:{}};
   for(const [key,file] of Object.entries(imports))pack.files[key]=await asDataURL(file);
   const tag='<script type="application/json" id="pack">';
   const html=template.replace(tag+'null',()=>tag+JSON.stringify(pack).replaceAll('<','\\u003c'));
@@ -839,7 +847,7 @@ $('save').onclick=async()=>{
 };
 if(hosted)$('save').hidden=true;
 if(embedded){
- $('map').selectedIndex=embedded.map;$('map').onchange();
+ selectMap(embedded.map);$('map').onchange();
  for(const [id,data] of Object.entries(embedded.files)){
   const [header,body]=data.split(','),type=header.slice(5,-7);
   const file=new File([Uint8Array.from(atob(body),c=>c.charCodeAt(0))],M[0]+(id==='heightfile'?' terrain':' map'),{type});
