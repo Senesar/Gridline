@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Game estimates and grid checks have distinct labels. With no target terrain, manual target heights support explicitly unchecked airburst estimates.
+- Check a single intermediate terrain observation per gun and point. Observations are temporary and private to your view.
+
 - Enter a missing height after map placement or skip it. When a marker moves with a manual height, keep or correct the carried value.
 
 - Map lists are alphabetical. Joining and resuming select the room map. Wind direction now appears before speed.

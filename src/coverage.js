@@ -170,7 +170,7 @@ function targetText(t,index,range){
  if(!narrow)rows.push([line('Arc','  Az','Elev','Time'),'#c7dedf']);
  for(const hit of row.hits){
   const [az,el,time]=labelAngles(hit,circle,item.unit);
-  const flag=hit.raised?' AB':item.burst?' GND':'';
+  const flag=hit.estimated?' AB est.':hit.raised?' AB':item.burst?' GND':'';
   const c=hit.check.block!==null?'#ffa39a':hit.arc==='High'?'#ffd38b':'#a6e2ff';
   if(narrow){
    rows.push([hit.arc.padEnd(5)+'Az   '+pair(az),c]);
@@ -180,7 +180,7 @@ function targetText(t,index,range){
   const v=hit.check;
   if(item.burst&&v.burst!==null)rows.push(['Airburst · '+whole(row.d-v.burst)+' m short','#ffcf60']);
   if(v.block!==null)rows.push(['Blocked · '+whole(row.d-v.block)+' m short','#ff9286']);
-  if(item.burst&&v.unknown)rows.push(['No terrain · airburst unchecked','#ffcf60']);
+  if(v.unknown)rows.push([hit.gap!=null&&hit.gap<=0?'Sample obstruction':item.burst?'Airburst unchecked':'Terrain unchecked','#ffcf60']);
  }
  return rows
 }

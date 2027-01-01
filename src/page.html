@@ -187,6 +187,11 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 #heightEntry label{flex:1 1 130px;color:var(--gold);font-size:14px}
 #heightEntry input{width:92px;margin:0}
 #heightEntry input,#heightEntry button{min-height:44px}
+#observation{margin:10px 0;padding:10px;background:#142126;border-radius:8px}
+#observation summary{cursor:pointer;line-height:24px;padding:10px 0;color:var(--mint)}
+#obsForm label{flex:1;min-width:0}
+#obsForm input,#obsForm button{min-height:44px}
+#obsStatus{color:var(--gold);margin:6px 0 0}
 </style>
 <header id=appHeader><span id=logo>+</span><strong>GRIDLINE</strong><small>Arma Reforger</small><span class=grow></span><small class=mint id=webStatus>● Offline</small><button id=toggleControls aria-controls=sidebar>Controls</button><button id=openSlots>Workspaces</button><button id=help>Guide</button></header>
 <main id=layout><button id=shade hidden aria-label="Close controls" tabindex="-1"></button><aside id=sidebar aria-label="Map controls"><button id=closeControls>Back to map</button><div class=cap>01 &nbsp; Guns</div>
@@ -198,6 +203,13 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <div id=limits></div>
 <hr><div id=ex class=gold></div><div class=cap>02 &nbsp; Targets &amp; coordinates · m</div>
 <div class=row><input id=pointName aria-label="Point name" maxlength=28 placeholder="Point name"><select id=pointKind aria-label="Marker type"><option>Target</option><option>Military base</option><option>Logi point</option><option>Enemy artillery</option><option>Friendly position</option></select></div><div id=fields></div>
+<details id=observation><summary id=obsTitle>Terrain observation</summary>
+<small>Personal check for this pair and position only. One sample cannot verify the path. Cleared when you reopen the scene.</small>
+<form id=obsForm>
+<div class=row><label>Distance from gun (m)<input id=obsDistance type=number required min=0 step=any></label>
+<label>Terrain height (m)<input id=obsHeight type=number required min=-899 max=10000 step=any></label></div>
+<div class=row><button id=obsApply type=submit>Check sample</button><button type=button id=obsClear>Remove</button></div>
+</form><p id=obsStatus role=status></p></details>
 <label><input style="width:auto" type=checkbox id=manual> Disable automatic heights for all markers</label><p id=terrain role=status></p><button id=retryImages hidden>Retry map images</button> <button id=retryTerrain hidden>Retry elevation</button><div class="row actions"><button id=swap>Swap points</button><button id=clear>Clear map</button><button id=demo>Example</button></div>
 <p id=state></p><hr><details><summary>Optional overrides</summary><p>JPEG backgrounds load automatically. Original elevation PNGs can be installed using Terrain/Get-Terrain.cmd once while online. Use a single full-map image only to replace the background. PNG elevation files are separate. <span id=expected></span></p>
 <label class=btn>Replace background<input hidden id=picture type=file accept="image/png,image/jpeg,image/webp"></label>
@@ -281,7 +293,7 @@ header{flex-wrap:wrap;gap:6px;padding:8px 12px}
 <details><summary>Reading cards</summary><ul>
 <li>Blue identifies Low. Gold identifies High. The selected gun alone shows dispersion and the wind dot.</li>
 <li>Az is azimuth. Elev is elevation. The selected unit appears first. Angles, range and time display as whole numbers. Calculations retain full precision.</li>
-<li>AB means airburst. GND means ground reference. C is the charge.</li>
+<li>AB means airburst. AB estimate uses a manual target height when target terrain is missing. It cannot verify intervening terrain. GND means ground reference. C is the charge.</li>
 <li>Open <strong>Terrain and spread</strong> for more detail. Dotted outlines indicate incomplete spread samples.</li>
 <li>Wind direction uses degrees. Powered rocket wind is unavailable.</li></ul></details>
 <details><summary>Terrain colors</summary><ul>

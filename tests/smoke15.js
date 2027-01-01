@@ -127,6 +127,29 @@ axisLabels=[];layoutMap(ctx,800,480);
 const packed=labelRects.slice(32);assert(packed.length>1);packed.forEach((r,i)=>assert(fitsLabel(r,labelRects.slice(0,32+i),800,480)));
 builtIn=heights=null;$('noGrid').hidden=false;$('noGrid').onclick();assert($('noGrid').hidden);
 demo();scale(2);
+{
+ const t=targets[active];
+ $('burst').checked=true;
+ fields[5].value=0;t.manualHeight=true;update();
+ const estimate=overlays[0].hits.find(h=>h.estimated);
+ assert(estimate&&estimate.end===20&&estimate.check.unknown);
+ assert($('cards').innerHTML.includes('AB estimate'));
+ const check=(at,height)=>{
+  $('obsDistance').value=at;$('obsHeight').value=height;
+  $('obsForm').onsubmit({preventDefault(){}})
+ };
+ check(0,12);assert.equal(observations.size,0);
+ check(100,10000);assert.equal(observations.size,1);
+ assert(overlays[0].hits.some(h=>h.gap<0&&h.check.unknown));
+ assert($('obsStatus').textContent.includes('below terrain'));
+ addTarget();assert.equal($('obsHeight').value,'');
+ selectTarget(0);assert.equal(+$('obsHeight').value,10000);
+ check(100,-5);assert(overlays[0].hits.every(h=>h.check.unknown&&h.gap>0));
+ $('obsClear').onclick();assert.equal(observations.size,0);
+ assert(overlays[0].hits.every(h=>h.gap===null));
+ t.manualHeight=false;update();assert(!overlays[0].hits.some(h=>h.estimated));
+ demo()
+}
 function rightAt(u,v){let suppressed=false;canvas.oncontextmenu({offsetX:u,offsetY:v,preventDefault(){suppressed=true}});assert(suppressed);assert(context)}
 function rightItem(item){const {x,y,s}=view();rightAt(x+item.p[0]*s,y-item.p[1]*s);assert.equal(context.item,item)}
 const original=targets[0];original.team='Bravo';original.name='Bridge';rightItem(original);

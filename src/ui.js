@@ -43,7 +43,7 @@ function valid([x,y]){return x>=0&&x<=M[3]&&y>=0&&y<=M[4]}
 // Keep a stable numeric identifier even when another row is deleted.
 let targets=[],active=0,serial=0;
 const cache=new Map();
-function resetTargets(){serial=1;targets=[{id:1,p:[NaN,NaN,NaN]}];active=0;cache.clear()}
+function resetTargets(){observations.clear();observationKey=null;serial=1;targets=[{id:1,p:[NaN,NaN,NaN]}];active=0;cache.clear()}
 function selectTarget(index){gunFocus=false;
  active=index;targets[index].p.forEach((v,i)=>fields[i+3].value=Number.isFinite(v)?v:'');
  choose(3);update();
@@ -304,22 +304,66 @@ function readWind(){
  const speed=$('wind').valueAsNumber,from=$('direction').valueAsNumber;
  return speed>=0&&Number.isFinite(speed)&&from>=0&&from<=360?{speed,from}:null
 }
+// Local annotations never change shared markers or the underlying elevation grid.
+const observations=new Map();
+let observationKey=null;
+function pairKey(item,t){
+ return JSON.stringify([M[0],item.id,t.id,...item.p.slice(0,2),...t.p.slice(0,2)])
+}
+function observationPanel(){
+ const item=gun(),t=targets[active],key=pairKey(item,t),obs=observations.get(key);
+ const distance=Math.hypot(item.p[0]-t.p[0],item.p[1]-t.p[1]);
+ const ready=valid(item.p)&&valid(t.p)&&distance>0&&t.kind!=='friendly';
+ if(key!==observationKey){
+  observationKey=key;
+  $('obsDistance').value=obs?.at??'';$('obsHeight').value=obs?.height??''
+ }
+ $('obsTitle').textContent='Terrain observation · G'+item.id+' / T'+t.id+(obs?' · 1 sample':'');
+ $('obsApply').disabled=!ready;$('obsClear').disabled=!obs;
+ const row=warningRows.find(r=>r.index===active);
+ $('obsStatus').textContent=!ready?'Place a gun and a non-friendly point first.':
+  !obs?'Enter a distance between 0 and '+fixed(distance)+' m, excluding both endpoints.':
+  !row?.hits.length?'Sample saved locally. No game arc available.':
+  row.hits.map(h=>h.arc+' · '+(h.gap===null?'Sample beyond track':h.gap<=0?'At or below terrain here':fixed(h.gap)+' m above this sample')).join(' / ')+'. Other terrain is unknown from this sample.'
+}
+$('obsForm').onsubmit=e=>{
+ e.preventDefault();
+ const item=gun(),t=targets[active],key=pairKey(item,t);
+ const at=$('obsDistance').valueAsNumber,height=$('obsHeight').valueAsNumber;
+ if(key!==observationKey||$('obsApply').disabled)return;
+ if(!(at>0&&at<Math.hypot(item.p[0]-t.p[0],item.p[1]-t.p[1])&&height>=-899&&height<=10000)){
+  $('obsStatus').textContent='Use a distance strictly between the markers and a height from −899 to 10,000 m.';return
+ }
+ // Retain one current sample per numbered pair, even after repositioning.
+ for(const old of observations.keys()){
+  const [,g,p]=JSON.parse(old);
+  if(g===item.id&&p===t.id)observations.delete(old)
+ }
+ observations.set(key,{at,height});update()
+};
+$('obsClear').onclick=()=>{observations.delete(observationKey);observationKey=null;update()};
 let warningRows=[];
-function getAnalysis(o,t,d,bearing,wind,item=gun()){
+function getAnalysis(o,t,d,bearing,wind,item=gun(),target=targets[active]){
+ const obs=observations.get(pairKey(item,target));
  const w=profiles[item.w],a=w.ammo[item.a],r=a.rings[item.r];
- const key=[item.w,item.a,item.r,item.burst,!!(heights||builtIn),...o,...t,wind.speed,wind.from,epoch].join('/');
+ const key=[item.w,item.a,item.r,item.burst,!!target.manualHeight,obs?.at,obs?.height,!!(heights||builtIn),...o,...t,wind.speed,wind.from,epoch].join('/');
  if(cache.has(key))return cache.get(key);
  const east=(t[0]-o[0])/d,north=(t[1]-o[1])/d;
  const relative=(wind.from-bearing)*Math.PI/180;
  const air={speed:wind.speed,forward:-wind.speed*Math.cos(relative),right:-wind.speed*Math.sin(relative)};
  const unsupported=a.params.length>3&&wind.speed>0;
  const sample=heights||builtIn?(x,z)=>elevation([o[0]+east*x+north*z,o[1]+north*x-east*z]):null;
- const ground=sample?.(d,0);
+ const surface=sample?.(d,0);
+ const estimated=!Number.isFinite(surface)&&target.manualHeight===true&&Number.isFinite(t[2]);
+ const ground=estimated?t[2]:surface;
  const burstMode=item.burst&&Number.isFinite(ground)&&!unsupported&&d>80*.9144;
  const hits=sceneArcs(w,a,r,d,o[2],t[2],air,bearing,burstMode?ground:null);
  for(const hit of hits){
   const path=solve(w,a,r,d,o[2],t[2],{...hit,wind:air,path:[]});
   const v=inspectTrack(path,hit.time,d,sample);
+  hit.gap=observedGap(path,hit.time,obs);
+  hit.estimated=estimated&&hit.raised;
+  if(estimated||hit.gap!==null&&hit.gap<=0)v.unknown=true;
   hit.east=(v.along-d)*east+v.side*north;hit.north=(v.along-d)*north-v.side*east;
   hit.az??=bearing;
   hit.check=v;hit.unsupported=unsupported;
@@ -336,12 +380,14 @@ function describe(hit,d,wind){
  }
  if(wind.speed)lines.push(hit.unsupported?'<span class=warn>Still-air only · rocket</span>':'<span>Wind corrected</span>');
  if(v.block!==null)lines.push('<span class=warn>BLOCKED · '+whole(d-v.block)+' m short</span>');
- else if(v.unknown)lines.push('<span class=dim>Terrain unchecked</span>');
+ else if(v.unknown)lines.push('<span class=dim>Game estimate · Terrain unchecked</span>');
  else if(v.along<d-shortLimit)lines.push('<span class=dim>Track ends short</span>');
- else lines.push('<span class=ok>No early obstruction detected</span>');
+ else lines.push('<span class=ok>Grid checked · No early obstruction detected</span>');
+ if(hit.gap!=null)lines.push('<span class=warn>One sample only · '+(hit.gap<=0?'At or below terrain':fixed(hit.gap)+' m above terrain')+'</span>');
  if($('burst').checked){
   if(v.burst!==null)lines.push('<span class=warn>AIRBURST FAIL · '+whole(d-v.burst)+' m short</span><span>'+(v.intervening?'Intervening terrain':'20 m threshold before target')+'</span>');
   else if(v.block!==null)lines.push('<span class=warn>Stopped by terrain</span>');
+  else if(hit.estimated)lines.push('<span class=dim>AB estimate · 20 m above manual height · Path unchecked</span>');
   else if(v.unknown||v.along<d-shortLimit)lines.push('<span class=dim>Airburst unchecked</span>');
   else if(hit.raised)lines.push('<span class=ok>Airburst · 20 m above target terrain</span>');
   else lines.push('<span class=dim>'+(d<=80*.9144?'Inside 80 yd':'Ground reference · airburst unavailable')+'</span>');
@@ -355,13 +401,13 @@ function renderBoard(){
  const limits=ranges(g);
  $('mapStatus').innerHTML=valid(o)&&$('circles').checked?'<span>G'+g.id+' · level ground reference</span>'+ (limits.some(r=>r.edges)?'<span>Wind-adjusted outlines</span>':limits.map(r=>'<span class="'+r.arc.toLowerCase()+'">'+r.arc+' '+fixed(r.min)+'–'+fixed(r.max)+' m</span>').join('')):'';
  $('limits').innerHTML='<small>G'+g.id+' · Still-air reference · min / max</small>'+ranges(g).map(v=>'<div class="'+v.arc.toLowerCase()+'">'+v.arc+' · '+fixed(v.min)+' / '+fixed(v.max)+' m</div>').join('')+'<small>Zero = center · rings may overlap</small>';
- $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Verify manual elevations after moving markers. Terrain and airburst checks unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
+ $('notice').textContent=!wind?'Check wind speed and direction units.':!valid(o)?'Place G'+g.id+' on the map.':!heights&&!builtIn?'No terrain grid. Verify manual elevations after moving markers. Game estimates only. Terrain and airburst checks unavailable.':$('burst').checked?'Warnings start at 12 m short. Red marks terrain overlap. Gold rings mark early airburst.':'';
  for(const [i,t] of targets.entries()){
   if(t.kind==='friendly'){t.shown=false;continue}
   const p=t.p,[d,bearing]=geometry(p[0]-o[0],p[1]-o[1]);
   const ready=valid(o)&&valid(p)&&d>0;
   const z=[o[2],p[2]].every(n=>Number.isFinite(n)&&n>=-899&&n<=10000);
-  const hits=ready&&z&&wind?getAnalysis(o,p,d,bearing,wind):[];
+  const hits=ready&&z&&wind?getAnalysis(o,p,d,bearing,wind,g,t):[];
   // Use the actual height-aware result when possible. A flat ring is
   // only a reference and cannot reject a valid downhill result.
   const nominal=limits.some(r=>d>=r.min&&d<=r.max);
@@ -448,7 +494,7 @@ function update(){
  if($('pointName').value!==(current.name||''))$('pointName').value=current.name||'';
  $('pointKind').selectedIndex=Math.max(0,markerKinds.indexOf(current.kind));
  $('target').textContent='Move '+(current.kind==='friendly'?'F':'T')+current.id;$('origin').textContent='Move G'+item.id;
- $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();quickView();showMissingElevation();draw();saveScene()
+ $('copyPoint').disabled=!valid(current.p);syncShade();renderBoard();observationPanel();quickView();showMissingElevation();draw();saveScene()
 }
 let dismissedTerrain=-1,terrainTimer;
 const terrainPending=new Map();

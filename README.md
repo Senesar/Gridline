@@ -192,3 +192,11 @@ Run node tests/protocol.mjs to reproduce the payload comparison. With 32 points 
 The portable server checks resolved file paths against the public directory, keeps room storage outside it, and sends anti-framing and referrer headers. Keep the public directory read-only to untrusted users. The room API also checks update revisions, protocol compatibility and relative ordering of markers protected by the ownership policy.
 
 Elevation coverage remains at 31 of 41 maps. No new terrain dataset was added.
+
+## Elevation and terrain in 0.30
+
+After placing a marker without a height, enter meters or choose Skip. Use the elevation shortcut beside Pan to return later. A manual height follows a marker when moved on the map. Choose Keep or correct the value. Clearing the manual checkbox restores automatic terrain sampling where available.
+
+Grid checked refers to the sampled game terrain. Buildings and other objects can still be missing. If target terrain is unavailable, an explicit manual target height can provide a 20 m airburst estimate where the game model supports it. The intervening path remains unchecked. An unknown height stays blank.
+
+Open Terrain observation in Controls for the selected gun and point. Enter an intermediate distance from the gun and a terrain height in meters. The result applies at one position only. It cannot verify the whole path. Each pair has one personal sample for its current coordinates. It is available during multiplayer, stays out of room updates and exports, and clears when the scene reopens.
