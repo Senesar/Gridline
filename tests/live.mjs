@@ -129,6 +129,11 @@ try{
  for(const [who,key] of [[b,edit],[viewer,view]])await who.run("$('playerName').value='"+(who===b?'User':'Observer')+"';$('playerPass').value='room-test-password';$('roomCode').value='"+key+"';$('joinRoom').onclick()");
  assert.equal(b.run("$('roomOpen').textContent"),'Room · editor');
  assert.equal(viewer.run("$('roomOpen').textContent"),'Room · viewer');
+ assert(viewer.run("['manual','picture','heightfile','bulk','remove','unit','card','spread','circles'].every(id=>!$(id).disabled)"));
+ viewer.run("showMenu({preventDefault(){},offsetX:400,offsetY:240})");
+ assert(viewer.run("context && $('menuAccess').hidden===false && $('markerOps').hidden && $('emptyOps').hidden && $('menuDelete').hidden"));
+ viewer.run("menuAction('gun')");
+ assert.equal(viewer.run('guns.length'),1);
  assert(viewer.run("['shareIn','demo','clear'].every(id=>$(id).disabled)"));
  assert(b.run("['shareIn','demo','clear'].every(id=>!$(id).disabled)"));
  assert.throws(()=>b.run("checkSessionMap({mapIndex:2})"),/Session map/);
@@ -174,6 +179,7 @@ try{
  await a.p.tick();await b.p.tick();assert.equal(b.run('targets[0].name'),'winner');
  await a.run("$('roomPolicy').value='own';$('setPolicy').onclick()");
  await b.p.tick();assert(b.run("$('gunNameField').disabled && $('wind').disabled"));
+ assert(b.run("$('shareIn').disabled && $('clear').disabled && $('demo').disabled && !$('picture').disabled"));
  await a.p.tick();assert(a.run("$('roster').textContent.includes('editor')"));
  b.run("$('addGun').onclick();gun().name='New gun';update()");
  await b.p.tick();await a.p.tick();assert.equal(a.run('guns.length'),2);

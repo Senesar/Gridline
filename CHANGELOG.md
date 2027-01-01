@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Viewers can use local map and elevation files, center the map and copy grid callouts. Shared reset confirmations now explain who is affected.
+
 - Game estimates and grid checks have distinct labels. With no target terrain, manual target heights support explicitly unchecked airburst estimates.
 - Check a single intermediate terrain observation per gun and point. Observations are temporary and private to your view.
 

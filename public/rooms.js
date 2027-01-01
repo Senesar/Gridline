@@ -225,11 +225,14 @@
   const g=locked(0,gun()),p=locked(1,targets[active]);
   for(const k of ['gunNameField','w','a','r','burst','windOn','origin','delGun','pinHeight0','f0','f1','f2'])$(k).disabled=g;
   for(const k of ['pointName','pointKind','del','target','pinHeight1','f3','f4','f5'])$(k).disabled=p;
-  $('shareIn').disabled=$('clear').disabled=$('demo').disabled=viewer()||ownOnly();
+  const reason=viewer()?'Read-only session':ownOnly()?'You can edit your own markers only':'';
+  for(const id of ['shareIn','clear','demo']){
+   $(id).disabled=!!reason;$(id).title=reason
+  }
   $('swap').disabled=g||p;
   $('wind').disabled=$('direction').disabled=viewer()||ownOnly()
  }
- const editControls=['addGun','delGun','add','addFriend','addEnemy','del','origin','target','next','swap','pointKind','w','a','r','wind','direction','gunNameField','pointName','burst','windOn','manual','remove','bulk','heightfile','picture','pinHeight0','pinHeight1','f0','f1','f2','f3','f4','f5'];
+ const editControls=['addGun','delGun','add','addFriend','addEnemy','del','origin','target','next','swap','pointKind','w','a','r','wind','direction','gunNameField','pointName','burst','windOn','pinHeight0','pinHeight1','f0','f1','f2','f3','f4','f5'];
 
  const report=text=>{$('roomMessage').textContent=text;if(room)badge.textContent=text};
  function network(){if(!room)badge.textContent=navigator.onLine?'Local scene':'Offline · cached files'}
@@ -391,7 +394,9 @@
   $('undoMarker').textContent=on?'Undo my edit':'Undo delete';
   if(!on||room?.stopped)$('undoMarker').disabled=true;
   $('map').disabled=on;
-  $('shareIn').disabled=$('clear').disabled=$('demo').disabled=!!on&&(viewer()||ownOnly());
+  $('map').title=on?'The session map is fixed. Leave to choose another map.':'';
+  if(on)restrictions();
+  else for(const id of ['shareIn','clear','demo']){$(id).disabled=false;$(id).title=''}
   for(const id of editControls)$(id).disabled=!!on&&viewer();
   $('roomEntry').hidden=on;$('roomActive').hidden=!on;
   $('roomOpen').textContent=on?'Room · '+room.role:'Sessions'

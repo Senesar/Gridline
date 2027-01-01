@@ -677,9 +677,9 @@ $('fields').oninput=e=>{
   for(const f of [fields[2],fields[5]])if(f!==e.target)f.value='';
  }
  $('ex').textContent='';update()
-};$('demo').onclick=()=>{if(!hasScene())demo();else pageAction('Load example','This replaces all positions on this map.','Load example',demo)};
+};$('demo').onclick=()=>{if(!hasScene()&&!globalThis.gridRoomMap?.())demo();else pageAction('Load example',globalThis.gridRoomMap?.()?'Replace all positions for everyone in this session?':'This replaces all positions on this map.','Load example',()=>{if(!$('demo').disabled)demo()})};
 function hasScene(){return [...guns,...targets].some(item=>valid(item.p))}
-$('clear').onclick=()=>{if(!hasScene())clearPoints();else pageAction('Clear map','Remove all guns and points from '+M[0]+'?','Clear map',clearPoints)};
+$('clear').onclick=()=>{if(!hasScene()&&!globalThis.gridRoomMap?.())clearPoints();else pageAction('Clear map','Remove all guns and points from '+M[0]+(globalThis.gridRoomMap?.()?' for everyone in this session?':'?'),'Clear map',()=>{if(!$('clear').disabled)clearPoints()})};
 $('swap').onclick=()=>{const old=fields.map(f=>f.value);[gun().manualHeight,targets[active].manualHeight]=[targets[active].manualHeight,gun().manualHeight];fields.forEach((f,i)=>f.value=old[(i+3)%6]);update()};
 $('plus').onclick=()=>scale(2);$('minus').onclick=()=>scale(.5);$('fit').onclick=fit;
 $('help').onclick=()=>$('guide').showModal();
@@ -752,7 +752,7 @@ canvas.onpointerdown=e=>{
  if(blocked||globalThis.gridViewer?.())hit=null;
  drag={blocked,id:e.pointerId,x:e.offsetX,y:e.offsetY,center,s:view().s,hit,before:hit?[...(hit.kind?targets[active]:gun()).p]:null};
  canvas.style.cursor='grabbing';
- if(e.pointerType==='touch'&&!pendingCopy&&!globalThis.gridViewer?.()){
+ if(e.pointerType==='touch'&&!pendingCopy){
   const held=drag;
   held.timer=setTimeout(()=>{
    if(drag!==held||held.moved)return;
