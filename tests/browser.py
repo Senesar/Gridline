@@ -62,6 +62,19 @@ def check(browser, url, width, height, offline=False):
             expect(page.locator('#terrain')).to_contain_text('marnivka.png',timeout=60000)
             assert not page.locator('#roomOpen').count()
         page.evaluate('demo()')
+        if not offline and width==820:
+            # Verify the actual worker loads its dependencies and finishes a tiny scan.
+            assert page.evaluate('''() => new Promise((resolve,reject)=>{
+              const worker=new Worker('coverage.js');
+              const timer=setTimeout(()=>{worker.terminate();reject(Error('Coverage worker timed out'))},15000);
+              worker.onerror=e=>{clearTimeout(timer);worker.terminate();reject(Error(e.message))};
+              worker.onmessage=({data})=>{
+                if(data.done){clearTimeout(timer);worker.terminate();resolve(true)}
+              };
+              worker.postMessage({item:gun(),w:W(),weather:{speed:0,from:0},map:M,
+                view:{x:0,y:20,s:1,width:20,height:20,step:10},
+                terrain:{n:2,step:Math.max(M[3],M[4]),lo:0,hi:10,nodes:[0,0,0,0]}})
+            })''')
         if offline:
             page.check('#pinHeight1')
             page.fill('#f5','-4.25')

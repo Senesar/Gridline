@@ -39,7 +39,6 @@ for(const [i,title] of ['Gun','T · Target'].entries()){
 }
 const fields=Array.from({length:6},(_,i)=>$('f'+i));
 const point=i=>fields.slice(3*i,3*i+3).map(f=>f.valueAsNumber);
-function valid([x,y]){return x>=0&&x<=M[3]&&y>=0&&y<=M[4]}
 // Keep a stable numeric identifier even when another row is deleted.
 let targets=[],active=0,serial=0;
 const cache=new Map();
@@ -164,14 +163,6 @@ function loadPreview(recover=false){
   preview.push([img,x/w,y/h,Math.min(256,w-x)/w,Math.min(256,h-y)/h]);
  }
  $('expected').textContent=M[2].split('/').pop().toLowerCase()+' · '+M[7]+' × '+M[8];
-}
-function elevation(p){
- if(!valid(p)||!(heights||builtIn))return NaN;
- if(!heights||heights.nodes)return sampleGrid(heights||builtIn,p[0],p[1]);
- const x=pixelIndex(p[0],M[3],heights.canvas.width),y=pixelIndex(M[4]-p[1],M[4],heights.canvas.height);
- const k=(y*heights.canvas.width+x)*4;
- const pixels=heights.pixels;
- return pixels[k+3]===255?terrainHeight(pixels[k],pixels[k+2],M):NaN;
 }
 // Cache by numerical inputs to avoid repeating all simulations on selection changes.
 // Reforger scene state. Coordinates and elevations stay unrounded until formatted.

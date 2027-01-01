@@ -141,3 +141,14 @@ function useBuiltIn(fallback=false){
  }).catch(error=>{if(stamp===epoch&&!heights)$('terrain').textContent='Grid failed · '+error.message}));
  return terrainJob
 }
+
+// Shared by the page and the hosted terrain worker.
+function valid([x,y]){return x>=0&&x<=M[3]&&y>=0&&y<=M[4]}
+function elevation(p){
+ if(!valid(p)||!(heights||builtIn))return NaN;
+ if(!heights||heights.nodes)return sampleGrid(heights||builtIn,p[0],p[1]);
+ const x=pixelIndex(p[0],M[3],heights.canvas.width),y=pixelIndex(M[4]-p[1],M[4],heights.canvas.height);
+ const k=(y*heights.canvas.width+x)*4;
+ const pixels=heights.pixels;
+ return pixels[k+3]===255?terrainHeight(pixels[k],pixels[k+2],M):NaN;
+}

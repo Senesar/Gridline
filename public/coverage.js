@@ -96,8 +96,13 @@ function coverageSource(){
  '\nonmessage=e=>scanMap(e.data)'
 }
 let bandCache=null,scanJob=null,scanDelay=null,gunFocus=false;
-// The script is immutable and contains no scene data. Keep one URL until document
-// teardown so WebKit can finish fetching it even if the next frame cancels a scan.
+// Hosted workers use the same origin and cached scripts as the page. Standalone
+// HTML has no companion files, so share a single embedded script URL there.
+if(typeof importScripts==='function'){
+ self.M=self.heights=self.builtIn=null;
+ importScripts('engine.js','scene.js','assets.js');
+ self.onmessage=e=>scanMap(e.data)
+}
 let coverageURL;
 function stopScan(){
  clearTimeout(scanDelay);scanJob?.terminate();scanJob=null;bandCache=null;$('coverage').textContent=''
@@ -122,7 +127,7 @@ function drawBands(g,x,y,s,w,h){
    if(state!==bandCache)return;
    const fail=()=>{if(state===bandCache){scanJob?.terminate();scanJob=null;c.clearRect(0,0,w,h);$('coverage').textContent='Coverage unavailable';draw()}};
    try{
-    coverageURL??=URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
+    coverageURL??=hosted?'coverage.js':URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
     const worker=scanJob=new Worker(coverageURL);
     worker.onerror=fail;
     let last=0;
