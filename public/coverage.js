@@ -96,6 +96,9 @@ function coverageSource(){
  '\nonmessage=e=>scanMap(e.data)'
 }
 let bandCache=null,scanJob=null,scanDelay=null,gunFocus=false;
+// The script is immutable and contains no scene data. Keep one URL until document
+// teardown so WebKit can finish fetching it even if the next frame cancels a scan.
+let coverageURL;
 function stopScan(){
  clearTimeout(scanDelay);scanJob?.terminate();scanJob=null;bandCache=null;$('coverage').textContent=''
 }
@@ -119,8 +122,8 @@ function drawBands(g,x,y,s,w,h){
    if(state!==bandCache)return;
    const fail=()=>{if(state===bandCache){scanJob?.terminate();scanJob=null;c.clearRect(0,0,w,h);$('coverage').textContent='Coverage unavailable';draw()}};
    try{
-    const url=URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
-    const worker=scanJob=new Worker(url);URL.revokeObjectURL(url);
+    coverageURL??=URL.createObjectURL(new Blob([coverageSource()],{type:'text/javascript'}));
+    const worker=scanJob=new Worker(coverageURL);
     worker.onerror=fail;
     let last=0;
     worker.onmessage=({data})=>{
